@@ -1382,7 +1382,14 @@ function viewStock() {
   const q = stockSearch.trim().toLowerCase();
   const list = state.stock.filter((s) => !q || s.nom.toLowerCase().includes(q)).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   return `
-    <div class="pagehead"><h1>Stock</h1><button class="headbtn amber" data-go="stock:form:new">+ Article</button></div>
+    <div class="pagehead"><h1>Stock</h1>
+      <div class="headbtns">
+        <button class="headbtn ghost" id="exportStockBtn" title="Exporter les articles en CSV (Excel)">⬇ Exporter</button>
+        <button class="headbtn ghost" id="importStockBtn" title="Importer des articles depuis un fichier CSV">⬆ Importer</button>
+        <button class="headbtn amber" data-go="stock:form:new">+ Article</button>
+      </div>
+      <input type="file" id="importStockInput" accept=".csv,text/csv">
+    </div>
     <div class="searchbar"><span class="ic">🔍</span><input id="stockSearch" placeholder="Rechercher un article" value="${escapeHtml(stockSearch)}"></div>
     ${list.length ? `<div class="list">${list.map((s) => {
       const low = !s.service && s.quantite <= (s.seuil || 0);
@@ -1913,6 +1920,91 @@ function bindClientsTools() {
   }
 }
 
+/* ===================== STOCK : EXPORT / IMPORT CSV ===================== */
+const STOCK_CSV_COLS = [
+  ["nom", "Nom"], ["description", "Description"], ["categorie", "Catégorie"], ["unite", "Unité"],
+  ["prix", "Prix de vente"], ["coutant", "Prix coûtant"], ["service", "Sans inventaire (service)"],
+  ["quantite", "Quantité"], ["seuil", "Seuil d'alerte"], ["prixTaxes", "Prix de vente avec taxes"], ["coutantTaxes", "Coûtant avec taxes"]
+];
+function stockCsv() {
+  const cell = (v) => { const t = String(v ?? ""); return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const num = (n) => String(Math.round((n || 0) * 100) / 100).replace(".", ",");
+  const rows = [STOCK_CSV_COLS.map(([, h]) => h)];
+  state.stock.slice().sort((a, b) => a.nom.localeCompare(b.nom, "fr")).forEach((x) => {
+    rows.push(STOCK_CSV_COLS.map(([k]) => {
+      if (["prix", "coutant"].includes(k)) return num(x[k]);
+      if (["quantite", "seuil"].includes(k)) return x.service ? "" : num(x[k]);
+      if (["service", "prixTaxes", "coutantTaxes"].includes(k)) return x[k] ? "Oui" : "Non";
+      return x[k] || "";
+    }));
+  });
+  return "\ufeff" + rows.map((r) => r.map(cell).join(";")).join("\r\n");
+}
+function importStockFromCsv(text) {
+  const rows = parseCsv(text);
+  if (rows.length < 2) return { added: 0, skipped: 0, error: "Fichier vide ou sans en-tête." };
+  const norm = (h) => String(h).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const byHeader = {};
+  STOCK_CSV_COLS.forEach(([k, h]) => { byHeader[norm(h)] = k; byHeader[norm(k)] = k; });
+  Object.assign(byHeader, { article: "nom", produit: "nom", prix: "prix", prixvente: "prix", cout: "coutant", coutant: "coutant", service: "service", qte: "quantite", seuil: "seuil", categorie: "categorie" });
+  const map = rows[0].map((h) => byHeader[norm(h)] || null);
+  if (!map.includes("nom")) return { added: 0, skipped: 0, error: "Colonne « Nom » introuvable." };
+  const yes = (v) => /^(oui|o|yes|y|vrai|true|1|x)$/i.test(String(v).trim());
+  const num = (v) => parseFloat(String(v).replace(/\s|\$/g, "").replace(",", ".")) || 0;
+  const catOf = (v) => { const n = norm(v); return n.startsWith("dep") ? "Déplacement" : n.startsWith("mat") ? "Matériel" : "Service"; };
+  const existing = new Set(state.stock.map((x) => x.nom.trim().toLowerCase()));
+  let added = 0, skipped = 0;
+  rows.slice(1).forEach((r) => {
+    const x = { id: uid("s"), nom: "", description: "", categorie: "Service", unite: "Chaque", prix: 0, coutant: 0, service: true, quantite: 999, seuil: 0, prixTaxes: false, coutantTaxes: false };
+    map.forEach((k, i) => {
+      if (!k) return;
+      const v = String(r[i] ?? "").trim();
+      if (k === "prix" || k === "coutant") x[k] = num(v);
+      else if (k === "quantite" || k === "seuil") { if (v !== "") x[k] = num(v); }
+      else if (k === "service" || k === "prixTaxes" || k === "coutantTaxes") x[k] = yes(v);
+      else if (k === "categorie") x.categorie = catOf(v);
+      else if (v) x[k] = v;
+    });
+    if (x.service) { x.quantite = 999; x.seuil = 0; }
+    if (!x.nom) { skipped++; return; }
+    const key = x.nom.toLowerCase();
+    if (existing.has(key)) { skipped++; return; }
+    existing.add(key); state.stock.push(x); added++;
+  });
+  return { added, skipped };
+}
+function bindStockTools() {
+  const exp = document.getElementById("exportStockBtn");
+  if (exp) exp.onclick = () => {
+    if (!state.stock.length) { showToast("Aucun article à exporter."); return; }
+    const blob = new Blob([stockCsv()], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `AllyGuard-articles-${todayISO().replace(/-/g, "")}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast(`${state.stock.length} articles exportés`);
+  };
+  const imp = document.getElementById("importStockBtn");
+  const inp = document.getElementById("importStockInput");
+  if (imp && inp) {
+    imp.onclick = () => { inp.value = ""; inp.click(); };
+    inp.onchange = () => {
+      const file = inp.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = importStockFromCsv(String(reader.result || ""));
+        if (res.error) { showToast(res.error); return; }
+        if (res.added) persist("stock");
+        showToast(`${res.added} article${res.added > 1 ? "s" : ""} importé${res.added > 1 ? "s" : ""}${res.skipped ? ` · ${res.skipped} ignoré${res.skipped > 1 ? "s" : ""} (déjà présent${res.skipped > 1 ? "s" : ""} ou sans nom)` : ""}`);
+        render();
+      };
+      reader.readAsText(file, "utf-8");
+    };
+  }
+}
+
 /* ===================== EVENTS ===================== */
 function bindEvents() {
   document.querySelectorAll("[data-go]").forEach((el) => {
@@ -1931,6 +2023,7 @@ function bindEvents() {
 
   bindClientForm();
   bindClientsTools();
+  bindStockTools();
   bindStockForm();
   bindInvoiceForm();
   bindInvoiceDetail();
