@@ -2800,29 +2800,40 @@ function emailInvoice(inv) {
   const co = state.company;
   const firstName = (c.contact || c.nom || "").split(" ")[0];
   const subject = `Facture #${invNo(inv)} — ${co.entreprise || co.nom}`;
+  const sep = "━━━━━━━━━━━━━━━━━━━━";
   const lines = [
     `Bonjour ${firstName || c.nom},`,
     "",
-    `Vous trouverez ci-joint la facture #${invNo(inv)}${inv.travaux ? " pour : " + inv.travaux : " concernant l'assistance apportée à votre ordinateur."}`,
+    inv.travaux ? `Vous trouverez ci-joint la facture n° ${invNo(inv)} pour : ${inv.travaux}` : `Vous trouverez ci-joint la facture n° ${invNo(inv)}.`,
     "",
-    `Total : ${money(t.total)} $`,
-    `Solde dû : ${money(t.owing)} $`
+    sep,
+    t.owing > 0.004 ? `💰 MONTANT À PAYER : ${money(t.owing)} $` : `✅ FACTURE PAYÉE : ${money(t.total)} $`
   ];
-  if (inv.echeance && t.owing > 0.004) lines.push(`Échéance : ${fmtDate(inv.echeance)}${inv.conditions ? " (" + inv.conditions + ")" : ""}`);
-  if (co.interacCourriel) {
-    lines.push("", `Vous pouvez me faire un virement Interac au courriel suivant : ${co.interacCourriel}`);
-    if (co.secQuestion && co.secQuestion.trim()) {
-      const reponse = co.secReponseAuto !== false ? `${invNo(inv).replace("-", "")}${ddmmyyyy(todayISO())}` : (co.secReponse || "");
-      lines.push(`Question : ${co.secQuestion}`, `Réponse : ${reponse}`);
+  if (t.owing > 0.004 && (inv.montantPaye || 0) > 0.004) lines.push(`   Total : ${money(t.total)} $ · Déjà payé : ${money(inv.montantPaye)} $`);
+  if (inv.echeance && t.owing > 0.004) lines.push(`📅 Échéance : ${fmtDate(inv.echeance)}${inv.conditions ? " (" + inv.conditions.toLowerCase() + ")" : ""}`);
+  lines.push(sep);
+  if (t.owing > 0.004) {
+    if (co.interacCourriel) {
+      lines.push("", "💳 PAIEMENT PAR VIREMENT INTERAC", `   ${co.interacCourriel}`);
+      if (co.secQuestion && co.secQuestion.trim()) {
+        const reponse = co.secReponseAuto !== false ? `${invNo(inv).replace("-", "")}${ddmmyyyy(todayISO())}` : (co.secReponse || "");
+        lines.push(`   Question : ${co.secQuestion}`, `   Réponse : ${reponse}`);
+      } else {
+        lines.push("   (dépôt automatique, aucune question de sécurité)");
+      }
     }
+    lines.push("", "✉️ Ou par chèque à l'adresse indiquée sur la facture.");
   }
-  lines.push("", "Vous pouvez aussi m'envoyer un chèque à l'adresse indiquée sur la facture.", "", "Merci et bonne journée !", "",
-    co.nom || co.entreprise || "", co.titre || "", co.telephone || "", co.siteWeb || "");
+  lines.push("", "Merci et bonne journée !", "",
+    ...[co.nom || co.entreprise, co.titre,
+      [co.entreprise && co.nom ? co.entreprise : "", co.telephone].filter(Boolean).join(" · "),
+      co.siteWeb].filter(Boolean));
   downloadInvoicePdf(inv, true);
   if (invStatut(inv) === "ouverte") {
     const real = state.invoices.find((x) => x.id === inv.id);
     if (real && !isLocked(real)) { real.statut = "envoyee"; if (draftInvoice && draftInvoice.id === real.id) draftInvoice.statut = "envoyee"; persist("invoices"); const st = document.getElementById("statutSel"); if (st) st.value = "envoyee"; }
   }
+  while (lines.length && !lines[lines.length - 1]) lines.pop();
   setTimeout(() => { window.location.href = `mailto:${c.courriel}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`; }, 400);
   showToast("Le PDF a été téléchargé : joignez-le au courriel avant l'envoi.");
 }
