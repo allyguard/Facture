@@ -999,8 +999,11 @@ function usesYearNumbering(year) {
 // Numéro affiché : 2027-001 (par année) ou 24 (suite continue)
 function invNo(inv) {
   const y = yearOf(inv);
-  return usesYearNumbering(y) ? `${y}-${String(inv.numero).padStart(3, "0")}` : String(inv.numero);
+  // Le préfixe est figé sur la facture à l'enregistrement : le changer plus tard ne renumérote pas les factures déjà faites
+  const pre = (inv.prefix !== undefined ? inv.prefix : (state.meta.invPrefix || "")).trim();
+  return usesYearNumbering(y) ? `${pre ? pre + "-" : ""}${y}-${String(inv.numero).padStart(3, "0")}` : String(inv.numero);
 }
+function yearPrefix(y) { const pre = (state.meta.invPrefix || "").trim(); return `${pre ? pre + "-" : ""}${y}-`; }
 function nextNumberFor(dateIso, exceptId) {
   const y = (dateIso || todayISO()).slice(0, 4);
   if (!usesYearNumbering(y)) return state.meta.nextInvoiceNumber;
@@ -1368,7 +1371,7 @@ function invoiceForm(id) {
           <div class="card-h"><div class="ci" style="background:var(--amber-wash);">🧾</div><div class="ct">Numéro &amp; date</div></div>
           <div class="card-b">
             <div class="field-row">
-              <div><label style="margin-top:0;">N° de facture <span id="numPrefix" style="color:var(--accent);">${usesYearNumbering(yearOf(inv)) ? "(" + yearOf(inv) + "-…)" : ""}</span></label><input type="number" name="numero" id="numInput" value="${inv.numero}"></div>
+              <div><label style="margin-top:0;">N° de facture <span id="numPrefix" style="color:var(--accent);">${usesYearNumbering(yearOf(inv)) ? "(" + yearPrefix(yearOf(inv)) + "…)" : ""}</span></label><input type="number" name="numero" id="numInput" value="${inv.numero}"></div>
               <div><label style="margin-top:0;">Statut</label>
                 <select id="statutSel">${STATUTS.map(([v, l]) => `<option value="${v}" ${invStatut(inv) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
             </div>
@@ -1692,12 +1695,15 @@ function viewSettings() {
       <div class="helptext">Chaque numéro s'imprime sur une facture seulement si cette taxe y est appliquée.</div>
       <label>Numérotation des factures</label>
       <select id="numModeSel">
-        <option value="annee" ${state.meta.yearNumberingFrom ? "selected" : ""}>Par année (2027-001, 2027-002…)</option>
+        <option value="annee" ${state.meta.yearNumberingFrom ? "selected" : ""}>Par année (2027-001 ou AG-2027-001…)</option>
         <option value="suite" ${state.meta.yearNumberingFrom ? "" : "selected"}>Suite continue (24, 25, 26…)</option>
       </select>
       <div id="numFromWrap" style="${state.meta.yearNumberingFrom ? "" : "display:none;"}">
         <label>Numéroter par année à partir de</label>
         <input type="number" id="numFromInput" value="${state.meta.yearNumberingFrom || String(Number(todayISO().slice(0, 4)) + 1)}">
+        <label>Préfixe des factures (optionnel)</label>
+        <input type="text" id="numPrefixInput" maxlength="8" value="${escapeHtml(state.meta.invPrefix || "")}" placeholder="Ex. : AG">
+        <div class="helptext">Lettres et chiffres seulement. Le préfixe s'applique aux nouvelles factures ; celles déjà enregistrées gardent leur numéro.<br>Exemple de numéro : <b id="numExample">${escapeHtml(yearPrefix(state.meta.yearNumberingFrom || String(Number(todayISO().slice(0, 4)) + 1)))}001</b></div>
         <div class="helptext">Les factures des années précédentes gardent leur numéro actuel.</div>
       </div>
       <label>Prochain numéro (suite continue)</label>
@@ -2594,7 +2600,7 @@ function bindInvoiceForm() {
   const echIn = document.getElementById("echInput"), condSel = document.getElementById("condSel");
   const refreshTitle = () => {
     const y = yearOf(inv);
-    document.getElementById("numPrefix").textContent = usesYearNumbering(y) ? `(${y}-…)` : "";
+    document.getElementById("numPrefix").textContent = usesYearNumbering(y) ? `(${yearPrefix(y)}…)` : "";
     document.getElementById("invTitle").textContent = (inv.id ? "Facture #" : "Nouvelle facture #") + invNo(inv);
   };
   numIn.oninput = () => { inv.numero = parseInt(numIn.value, 10) || inv.numero; refreshTitle(); };
@@ -2635,6 +2641,7 @@ function bindInvoiceForm() {
     if (!items.length) { showToast("Ajoutez au moins une ligne."); return null; }
     inv.items = items;
     inv.travaux = (inv.travaux || "").trim(); inv.note = (inv.note || "").trim();
+    if (usesYearNumbering(yearOf(inv)) && inv.prefix === undefined) inv.prefix = (state.meta.invPrefix || "").trim();
     const copy = JSON.parse(JSON.stringify(inv));
     if (inv.id) {
       const idx = state.invoices.findIndex((x) => x.id === inv.id);
@@ -2678,7 +2685,7 @@ function bindInvoiceForm() {
   document.getElementById("dupInvoiceBtn").onclick = () => {
     const src = JSON.parse(JSON.stringify(inv));
     const d = todayISO();
-    draftInvoice = { ...src, id: null, date: d, numero: nextNumberFor(d), montantPaye: 0, statut: "ouverte", echeance: addDaysISO(d, conditionDays(src.conditions)) };
+    draftInvoice = { ...src, id: null, prefix: undefined, date: d, numero: nextNumberFor(d), montantPaye: 0, statut: "ouverte", echeance: addDaysISO(d, conditionDays(src.conditions)) };
     draftSnapshot = null;
     route = { tab: "factures", view: "form", id: "new" };
     render(); window.scrollTo(0, 0);
@@ -2809,7 +2816,7 @@ function emailInvoice(inv) {
     if (co.interacCourriel) {
       lines.push("", "💳 PAIEMENT PAR VIREMENT INTERAC", `   ${co.interacCourriel}`);
       if (co.secQuestion && co.secQuestion.trim()) {
-        const reponse = co.secReponseAuto !== false ? `${invNo(inv).replace("-", "")}${ddmmyyyy(todayISO())}` : (co.secReponse || "");
+        const reponse = co.secReponseAuto !== false ? `${invNo(inv).replace(/[^0-9A-Za-z]/g, "")}${ddmmyyyy(todayISO())}` : (co.secReponse || "");
         lines.push(`   Question : ${co.secQuestion}`, `   Réponse : ${reponse}`);
       } else {
         lines.push("   (dépôt automatique, aucune question de sécurité)");
@@ -2865,6 +2872,13 @@ function bindSettingsForm() {
   if (topSync) document.querySelectorAll("main [data-sync]").forEach((el) => { el.className = topSync.className; el.querySelector("em").textContent = topSync.querySelector("em").textContent; });
   const numMode = document.getElementById("numModeSel");
   if (numMode) numMode.onchange = () => { document.getElementById("numFromWrap").style.display = numMode.value === "annee" ? "" : "none"; };
+  const preIn = document.getElementById("numPrefixInput"), fromIn = document.getElementById("numFromInput");
+  const updEx = () => {
+    const pre = (preIn.value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (preIn.value !== pre) preIn.value = pre;
+    document.getElementById("numExample").textContent = `${pre ? pre + "-" : ""}${parseInt(fromIn.value, 10) || ""}-001`;
+  };
+  if (preIn && fromIn) { preIn.oninput = updEx; fromIn.oninput = updEx; }
   const zoomSeg = document.getElementById("zoomSeg");
   if (zoomSeg) {
     const cur = getDisplayZoom();
@@ -2892,6 +2906,7 @@ function bindSettingsForm() {
     state.meta.tpsRate = (parseFloat(document.getElementById("tpsRateInput").value) || 0) / 100;
     state.meta.tvqRate = (parseFloat(document.getElementById("tvqRateInput").value) || 0) / 100;
     state.meta.nextInvoiceNumber = parseInt(document.getElementById("nextInvNumInput").value, 10) || state.meta.nextInvoiceNumber;
+    state.meta.invPrefix = (document.getElementById("numPrefixInput").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
     state.meta.yearNumberingFrom = document.getElementById("numModeSel").value === "annee"
       ? String(parseInt(document.getElementById("numFromInput").value, 10) || Number(todayISO().slice(0, 4)) + 1) : "";
     persist("company");
