@@ -577,6 +577,10 @@
     .ie-side{position:sticky; top:84px; margin-top:0;}
     .ie-head h1{font-size:22px;}
   }
+  .profit-box{margin-top:10px; padding:10px 12px; border-radius:var(--r-sm); font-size:13px; border:1px solid var(--line); background:var(--surface2);}
+  .profit-box:empty{display:none;}
+  .profit-box.pos{background:var(--green-wash); border-color:var(--green-bd); color:#14532D;}
+  .profit-box.neg{background:var(--red-wash); border-color:var(--red-bd); color:#7F1D1D;}
   .headbtns{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;}
   .headbtn.ghost{background:var(--surface); color:var(--ink); border:1.5px solid var(--line); box-shadow:none;}
   .headbtn.ghost:hover{border-color:var(--accent); color:var(--accent);}
@@ -1405,7 +1409,7 @@ function invoiceForm(id) {
           </div>
           <div class="li-table-wrap">
             <table class="li-table">
-              <thead><tr><th style="width:26px;">#</th><th>Description</th><th style="width:120px;">Catégorie</th><th class="num" style="width:74px;">Qté</th><th class="num" style="width:104px;">Prix vente $</th><th class="num" style="width:96px;">Coût $</th><th class="num" style="width:100px;">Total</th><th style="width:34px;"></th></tr></thead>
+              <thead><tr><th style="width:26px;">#</th><th>Description</th><th style="width:120px;">Catégorie</th><th class="num" style="width:74px;">Qté</th><th class="num" style="width:104px;">Prix vente $</th><th class="num" style="width:96px;">Achat $</th><th class="num" style="width:100px;">Total</th><th style="width:34px;"></th></tr></thead>
               <tbody id="lineRows">${inv.items.map((it, i) => lineRowHtml(it, i)).join("")}</tbody>
             </table>
           </div>
@@ -1466,7 +1470,7 @@ function lineRowHtml(it, i) {
     <td><select class="li-cat" data-idx="${i}">${CATEGORIES.map((c) => `<option value="${c}" ${cat === c ? "selected" : ""}>${c}</option>`).join("")}</select></td>
     <td><input type="number" step="0.01" class="li-qte num" data-idx="${i}" value="${it.quantite}"></td>
     <td><input type="number" step="0.01" class="li-prix num" data-idx="${i}" value="${it.prixUnitaire}"></td>
-    <td><input type="number" step="0.01" class="li-cout num" data-idx="${i}" value="${it.coutUnitaire || 0}" ${cat === "Matériel" ? "" : "disabled title='Pour le matériel seulement'"}></td>
+    <td><input type="number" step="0.01" class="li-cout num" data-idx="${i}" value="${it.coutUnitaire || 0}" ${cat === "Matériel" ? "" : "disabled title='Prix d’achat : pour le matériel seulement'"}></td>
     <td class="li-tot" data-tot="${i}">${money(it.quantite * it.prixUnitaire)} $</td>
     <td><button type="button" class="li-rm" data-rmline="${i}" title="Retirer la ligne">✕</button></td>
   </tr>`;
@@ -1572,6 +1576,7 @@ function viewStock() {
         <div class="lmain">
           <div class="lname">${escapeHtml(s.nom)}</div>
           <div class="lsub">${money(stockPrixReel(s))} $ / ${escapeHtml(s.unite || "unité")} · ${escapeHtml(s.categorie || "Service")}</div>
+          ${s.categorie === "Matériel" && stockCoutReel(s) > 0 ? (() => { const pv = stockPrixReel(s), pa = stockCoutReel(s), pr = pv - pa; return `<div class="lsub">Achat ${money(pa)} $ · <span style="color:${pr < 0 ? "var(--red)" : "var(--green)"};font-weight:700;">Profit ${money(pr)} $${pv > 0 ? ` (${Math.round(pr / pv * 100)} %)` : ""}</span></div>`; })() : ""}
           ${!s.service ? `<span class="tag ${low ? "low" : "ok"}">${s.quantite} en stock</span>` : ""}
         </div>
       </div>`;
@@ -1606,14 +1611,15 @@ function stockForm(id) {
         <div><label>Unité</label><input type="text" name="unite" value="${escapeHtml(s.unite || "Chaque")}"></div>
       </div>
       <div id="coutantField" style="${s.categorie === "Matériel" ? "" : "display:none;"}">
-        <label>Prix coûtant ($)</label>
+        <label>Prix d'achat ($)</label>
         <input type="number" step="0.01" name="coutant" id="coutantInput" value="${s.coutant || 0}">
-        <div class="helptext">Ce que ça vous a coûté à l'achat, avant taxes — sert à calculer le profit dans le rapport annuel.</div>
+        <div class="helptext">Ce que l'article vous a coûté, avant taxes. Sert à calculer votre profit dans les rapports.</div>
         <div class="checkline" style="margin-top:8px;">
           <input type="checkbox" id="coutantTaxeToggle" ${s.coutantTaxes ? "checked" : ""}>
           <label for="coutantTaxeToggle">Taxes payées à l'achat (ajouter TPS + TVQ)</label>
         </div>
         <div class="small muted" id="coutantReelPreview" style="margin-top:4px;"></div>
+        <div class="profit-box" id="profitPreview"></div>
       </div>
       <div class="checkline">
         <input type="checkbox" id="serviceToggle" ${s.service ? "checked" : ""}>
@@ -2098,8 +2104,8 @@ function bindClientsTools() {
 /* ===================== STOCK : EXPORT / IMPORT CSV ===================== */
 const STOCK_CSV_COLS = [
   ["nom", "Nom"], ["description", "Description"], ["categorie", "Catégorie"], ["unite", "Unité"],
-  ["prix", "Prix de vente"], ["coutant", "Prix coûtant"], ["service", "Sans inventaire (service)"],
-  ["quantite", "Quantité"], ["seuil", "Seuil d'alerte"], ["prixTaxes", "Prix de vente avec taxes"], ["coutantTaxes", "Coûtant avec taxes"]
+  ["prix", "Prix de vente"], ["coutant", "Prix d'achat"], ["service", "Sans inventaire (service)"],
+  ["quantite", "Quantité"], ["seuil", "Seuil d'alerte"], ["prixTaxes", "Prix de vente avec taxes"], ["coutantTaxes", "Prix d'achat avec taxes"]
 ];
 function stockCsv() {
   const cell = (v) => { const t = String(v ?? ""); return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
@@ -2121,7 +2127,7 @@ function importStockFromCsv(text) {
   const norm = (h) => String(h).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const byHeader = {};
   STOCK_CSV_COLS.forEach(([k, h]) => { byHeader[norm(h)] = k; byHeader[norm(k)] = k; });
-  Object.assign(byHeader, { article: "nom", produit: "nom", prix: "prix", prixvente: "prix", cout: "coutant", coutant: "coutant", service: "service", qte: "quantite", seuil: "seuil", categorie: "categorie" });
+  Object.assign(byHeader, { article: "nom", produit: "nom", prix: "prix", prixvente: "prix", cout: "coutant", coutant: "coutant", prixcoutant: "coutant", achat: "coutant", prixachat: "coutant", coutantavectaxes: "coutantTaxes", service: "service", qte: "quantite", seuil: "seuil", categorie: "categorie" });
   const map = rows[0].map((h) => byHeader[norm(h)] || null);
   if (!map.includes("nom")) return { added: 0, skipped: 0, error: "Colonne « Nom » introuvable." };
   const yes = (v) => /^(oui|o|yes|y|vrai|true|1|x)$/i.test(String(v).trim());
@@ -2389,14 +2395,27 @@ function bindStockForm() {
     const base = parseFloat(coutantInput ? coutantInput.value : 0) || 0;
     if (coutantTaxeToggle && coutantTaxeToggle.checked) {
       const reel = base * (1 + state.meta.tpsRate + state.meta.tvqRate);
-      coutantPreview.textContent = `Coût réel avec taxes : ${money(reel)} $`;
+      coutantPreview.textContent = `Prix d'achat avec taxes : ${money(reel)} $`;
     } else {
       coutantPreview.textContent = "";
     }
   };
-  if (coutantInput) coutantInput.oninput = updateCoutantPreview;
-  if (coutantTaxeToggle) coutantTaxeToggle.onchange = updateCoutantPreview;
-  updateCoutantPreview();
+  const profitBox = document.getElementById("profitPreview");
+  const updateProfit = () => {
+    if (!profitBox) return;
+    const tf = 1 + state.meta.tpsRate + state.meta.tvqRate;
+    const pv = (parseFloat(prixInput ? prixInput.value : 0) || 0) * (prixTaxeToggle && prixTaxeToggle.checked ? tf : 1);
+    const pa = (parseFloat(coutantInput ? coutantInput.value : 0) || 0) * (coutantTaxeToggle && coutantTaxeToggle.checked ? tf : 1);
+    if (!pa && !pv) { profitBox.innerHTML = ""; return; }
+    const pr = pv - pa, pc = pv > 0 ? Math.round(pr / pv * 100) : 0;
+    profitBox.className = "profit-box " + (pr < 0 ? "neg" : "pos");
+    profitBox.innerHTML = `Profit par article : <b>${money(pr)} $</b>${pv > 0 ? ` (${pc} % du prix de vente)` : ""}`;
+  };
+  if (coutantInput) coutantInput.oninput = () => { updateCoutantPreview(); updateProfit(); };
+  if (coutantTaxeToggle) coutantTaxeToggle.onchange = () => { updateCoutantPreview(); updateProfit(); };
+  if (prixInput) prixInput.oninput = () => { updatePrixPreview(); updateProfit(); };
+  if (prixTaxeToggle) prixTaxeToggle.onchange = () => { updatePrixPreview(); updateProfit(); };
+  updateCoutantPreview(); updateProfit();
   const f = document.getElementById("stockFormEl");
   if (!f) return;
   f.onsubmit = async (e) => {
