@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -314,6 +315,8 @@
   .inv-doc table.it td{padding:7px 10px; font-size:13px; font-weight:400; color:#0F172A; border-bottom:1px solid #E2E8F0;}
   .inv-doc table.it td.num, .inv-doc table.it th.num{padding-left:10px; font-weight:400;}
   .inv-doc table.it th, .inv-doc table.it th.num{font-weight:700;}
+  .inv-doc table.it thead tr{background:#2563EB;}
+  .inv-doc table.it th{border:none;}
   .inv-doc table.it th.c, .inv-doc table.it td.c{text-align:center;}
   .inv-doc table.it td.tt{font-weight:700;}
   .inv-doc table.it th:nth-child(1){width:auto;}
@@ -581,6 +584,8 @@
   .profit-box:empty{display:none;}
   .profit-box.pos{background:var(--green-wash); border-color:var(--green-bd); color:#14532D;}
   .profit-box.neg{background:var(--red-wash); border-color:var(--red-bd); color:#7F1D1D;}
+  .pdf-render .inv-doc{border:none; padding:0 !important; margin:0 !important; box-shadow:none; border-radius:0; max-width:none !important;}
+  .pdf-render .inv-doc, .pdf-render .inv-doc *{break-inside:avoid;}
   .headbtns{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;}
   .headbtn.ghost{background:var(--surface); color:var(--ink); border:1.5px solid var(--line); box-shadow:none;}
   .headbtn.ghost:hover{border-color:var(--accent); color:var(--accent);}
@@ -1476,18 +1481,12 @@ function lineRowHtml(it, i) {
   </tr>`;
 }
 
-function invoiceDetail(id) {
-  const inv = state.invoices.find((f) => f.id === id);
-  if (!inv) { go("factures", "list"); return ""; }
+function invoiceDocHtml(inv, forPdf) {
   const c = state.clients.find((x) => x.id === inv.clientId);
   const t = invoiceTotal(inv);
   const paid = t.owing <= 0.004;
   return `
-    <div class="pagehead">${isLocked(inv)
-      ? `<button class="backbtn" data-go="factures:list">‹ Factures</button><span class="tag" style="background:var(--surface2);color:var(--ink-soft);border-color:var(--line);">🔒 Année ${yearOf(inv)} clôturée</span>`
-      : `<button class="backbtn" data-go="factures:form:${inv.id}">‹ Retour à la facture</button><button class="headbtn" data-go="factures:list">Toutes les factures</button>`}
-    </div>
-    <div class="inv-doc" id="printArea">
+    <div class="inv-doc" ${forPdf ? "" : 'id="printArea"'}>
       <div class="idhead">
         <div class="co">
           <img src="${LOGO_FULL}" alt="${escapeHtml(state.company.entreprise)}">
@@ -1543,6 +1542,21 @@ function invoiceDetail(id) {
       </div>` : ""}
       <div class="inv-thanks">Merci de votre confiance${state.company.entreprise || state.company.nom ? " — " + escapeHtml(state.company.entreprise || state.company.nom) : ""}</div>
     </div>
+  `;
+}
+
+function invoiceDetail(id) {
+  const inv = state.invoices.find((f) => f.id === id);
+  if (!inv) { go("factures", "list"); return ""; }
+  const c = state.clients.find((x) => x.id === inv.clientId);
+  const t = invoiceTotal(inv);
+  const paid = t.owing <= 0.004;
+  return `
+    <div class="pagehead">${isLocked(inv)
+      ? `<button class="backbtn" data-go="factures:list">‹ Factures</button><span class="tag" style="background:var(--surface2);color:var(--ink-soft);border-color:var(--line);">🔒 Année ${yearOf(inv)} clôturée</span>`
+      : `<button class="backbtn" data-go="factures:form:${inv.id}">‹ Retour à la facture</button><button class="headbtn" data-go="factures:list">Toutes les factures</button>`}
+    </div>
+    ${invoiceDocHtml(inv)}
     <div class="fab-actions">
       <button class="btn ghost" id="printInvoiceBtn">🖨️ Imprimer</button>
       <button class="btn ghost" id="pdfInvoiceBtn">📄 Télécharger PDF</button>
@@ -2690,95 +2704,66 @@ function slugify(s) {
     .replace(/^_+|_+$/g, "") || "client";
 }
 
-/* PDF de la facture : même en-tête que l'impression */
-function downloadInvoicePdf(inv, quiet) {
-  if (!window.jspdf || !window.jspdf.jsPDF) { showToast("⚠ Module PDF non chargé : vérifiez la connexion Internet."); return; }
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: "mm", format: "letter" });
-  const co = state.company, c = state.clients.find((x) => x.id === inv.clientId);
-  const t = invoiceTotal(inv), tx = invTaxes(inv);
-  const INK = [27, 36, 48], GREY = [74, 85, 104], AMB = [180, 112, 15], LINE = [228, 231, 236];
-  const $ = (n) => money(n) + " $";
-  // En-tête gauche : logo + coordonnées
-  let ly = 12;
-  try { const pr = doc.getImageProperties(LOGO_FULL); let w = 46, h = pr.height * w / pr.width; doc.addImage(LOGO_FULL, "PNG", 14, ly, w, h); ly += h + 5; } catch (e) { ly = 16; }
-  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...GREY);
-  const left = [co.nom, co.rue, [[co.ville, co.province].filter(Boolean).join(", "), co.codePostal].filter(Boolean).join(" "), co.courriel, co.siteWeb,
-    tx.tps && co.tpsNo ? "No TPS : " + co.tpsNo : "", tx.tvq && co.tvqNo ? "No TVQ : " + co.tvqNo : ""].filter(Boolean);
-  left.forEach((l) => { doc.text(String(l), 14, ly); ly += 4.4; });
-  // En-tête droite
-  doc.setFontSize(8.5); doc.text("FACTURE", 202, 16, { align: "right", charSpace: 0.4 });
-  doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...AMB); doc.text("#" + invNo(inv), 202, 23, { align: "right" });
-  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...GREY); doc.text(fmtDate(inv.date), 202, 29, { align: "right" });
-  if (inv.echeance) { doc.setFontSize(8); doc.text(`Échéance ${fmtDate(inv.echeance)}${inv.conditions ? " · " + inv.conditions : ""}`, 202, 34, { align: "right" }); }
-  let y = Math.max(ly, 38) + 2;
-  doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(14, y, 202, y);
-  // Facturé à (centré)
-  y += 8;
-  doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...GREY); doc.text("FACTURÉ À", 86, y); y += 6;
-  doc.setFontSize(11); doc.setTextColor(...INK); doc.text(c ? c.nom : "Client supprimé", 86, y); y += 5;
-  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...GREY);
-  [c && c.rue1, c && [c.ville, c.codePostal].filter(Boolean).join(", ")].filter(Boolean).forEach((l) => { doc.text(String(l), 86, y); y += 4.6; });
-  y += 4;
-  if (inv.travaux) {
-    doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...GREY); doc.text("TRAVAUX EFFECTUÉS", 14, y); y += 5;
-    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...INK);
-    const tl = doc.splitTextToSize(inv.travaux, 188); doc.text(tl, 14, y); y += tl.length * 4.4 + 3;
-  }
-  doc.autoTable({
-    startY: y,
-    head: [["Description", "Quantité", "Prix unitaire", "Total"]],
-    didParseCell: (d) => { if (d.section === "head") d.cell.styles.halign = d.column.index === 1 ? "center" : d.column.index > 1 ? "right" : "left"; },
-    body: inv.items.map((it) => [it.description || "—", String(it.quantite).replace(".", ",") + (it.unite && !/^(chaque|unité)$/i.test(it.unite) ? " " + it.unite.toLowerCase() : ""), $(it.prixUnitaire), $(it.quantite * it.prixUnitaire)]),
-    theme: "plain",
-    styles: { fontSize: 9.5, cellPadding: { top: 2.4, bottom: 2.4, left: 3, right: 3 }, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: { bottom: 0.25 } },
-    headStyles: { fontSize: 8.5, fontStyle: "bold", textColor: [255, 255, 255], fillColor: [37, 99, 235], lineWidth: 0 },
-    columnStyles: { 0: { cellWidth: 98 }, 1: { cellWidth: 28, halign: "center" }, 2: { cellWidth: 32, halign: "right" }, 3: { cellWidth: 30, halign: "right", fontStyle: "bold" } },
-    margin: { left: 14, right: 14 }
-  });
-  y = doc.lastAutoTable.finalY + 4;
-  if (y > 225) { doc.addPage(); y = 20; }
-  // Totaux alignés à droite (style FactureClé)
-  const tl = (k, v, opt = {}) => {
-    doc.setFont("helvetica", opt.bold ? "bold" : "normal"); doc.setFontSize(opt.size || 9);
-    doc.setTextColor(...(opt.color || GREY));
-    doc.text(k, 140, y); doc.setTextColor(...(opt.vcolor || opt.color || GREY)); doc.text(v, 202, y, { align: "right" });
-    y += opt.step || 5.2;
-  };
-  y += 2;
-  tl("Sous-total :", $(t.sub));
-  if (tx.tps) tl(`TPS (${pctRate(state.meta.tpsRate)} %) :`, $(t.tps));
-  if (tx.tvq) tl(`TVQ (${pctRate(state.meta.tvqRate)} %) :`, $(t.tvq));
-  doc.setDrawColor(37, 99, 235); doc.setLineWidth(0.7); doc.line(140, y - 2, 202, y - 2); y += 4.5;
-  tl("TOTAL TTC :", $(t.total), { bold: true, size: 13, color: [37, 99, 235], step: 7 });
-  const paidAll = t.owing <= 0.004;
-  if ((inv.montantPaye || 0) > 0.004 || !paidAll) {
-    tl("Montant payé :", $(inv.montantPaye || 0), { size: 8.5 });
-    tl("Solde dû :", $(t.owing), { size: 8.5, bold: true, vcolor: paidAll ? [62, 122, 82] : [179, 67, 43] });
-  }
-  y += 3;
-  const block = (title, text) => {
-    if (!text) return;
-    if (y > 245) { doc.addPage(); y = 20; }
-    doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...GREY); doc.text(title, 14, y); y += 5;
-    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...INK);
-    const tl = doc.splitTextToSize(text, 188); doc.text(tl, 14, y); y += tl.length * 4.4 + 4;
-  };
-  block("NOTES / GARANTIE", inv.note);
-  block("MODALITÉS DE PAIEMENT", [co.modalites, co.interacCourriel ? "Virement Interac à : " + co.interacCourriel : ""].filter(Boolean).join("\n"));
-  doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(...GREY);
-  doc.text(`Merci de votre confiance${co.entreprise || co.nom ? " — " + (co.entreprise || co.nom) : ""}`, 108, Math.min(y + 6, 262), { align: "center" });
-  const n = doc.getNumberOfPages(), now = new Date(), p2 = (x) => String(x).padStart(2, "0");
-  for (let i = 1; i <= n; i++) {
-    doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...GREY);
-    doc.text(`${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()}`, 14, 272);
-    doc.text(`Page ${i} sur ${n}`, 202, 272, { align: "right" });
-  }
+/* PDF de la facture : copie exacte de la facture imprimée
+   (même mise en page), avec date et heure en bas à gauche et pages à droite. */
+async function downloadInvoicePdf(inv, quiet) {
+  if (!window.jspdf || !window.jspdf.jsPDF || !window.html2canvas) { showToast("⚠ Module PDF non chargé : vérifiez la connexion Internet."); return; }
+  const c = state.clients.find((x) => x.id === inv.clientId);
   const name = `${invNo(inv)}-${(inv.date || "").replace(/-/g, "")}-${slugify(c ? c.nom : "client")}.pdf`;
-  const blob = doc.output("blob"), url = URL.createObjectURL(blob), a = document.createElement("a");
-  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  if (!quiet) showToast("PDF téléchargé : " + name);
+  if (!quiet) showToast("Création du PDF…");
+  // Lettre US, marges identiques à l'impression : 12 mm (haut, côtés), 16 mm (bas)
+  const PW = 215.9, PH = 279.4, MT = 12, MS = 12, MB = 16, CW = PW - 2 * MS, CH = PH - MT - MB;
+  const PX = 725; // largeur du contenu imprimé, en pixels CSS
+  const box = document.createElement("div");
+  box.className = "pdf-render";
+  box.style.cssText = `position:fixed;left:-10000px;top:0;width:${PX}px;background:#fff;`;
+  box.innerHTML = invoiceDocHtml(inv, true);
+  document.body.appendChild(box);
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const imgs = [...box.querySelectorAll("img")];
+    await Promise.all(imgs.map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))));
+    const el = box.firstElementChild;
+    // Points de coupure possibles (fin d'une ligne du tableau ou d'un bloc)
+    const top0 = el.getBoundingClientRect().top;
+    const cuts = [...el.querySelectorAll("tr, .idhead, .soldto, .tot2, .inv-thanks, table")]
+      .map((n) => n.getBoundingClientRect().bottom - top0).sort((a, b) => a - b);
+    const SCALE = 2.5;
+    const canvas = await window.html2canvas(el, { scale: SCALE, backgroundColor: "#ffffff", useCORS: true, logging: false });
+    const pxPerMm = PX / CW, pageH = CH * pxPerMm, totalH = canvas.height / SCALE;
+    const slices = [];
+    let y = 0;
+    while (y < totalH - 1) {
+      let end = Math.min(y + pageH, totalH);
+      if (end < totalH) { const ok = cuts.filter((v) => v > y + 40 && v <= end); if (ok.length) end = ok[ok.length - 1]; }
+      slices.push([y, end]); y = end;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "mm", format: "letter" });
+    const now = new Date(), p2 = (n) => String(n).padStart(2, "0");
+    const stamp = `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()} ${p2(now.getHours())}:${p2(now.getMinutes())}`;
+    slices.forEach(([y0, y1], i) => {
+      if (i) doc.addPage();
+      const part = document.createElement("canvas");
+      part.width = canvas.width; part.height = Math.ceil((y1 - y0) * SCALE);
+      const ctx = part.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, part.width, part.height);
+      ctx.drawImage(canvas, 0, Math.floor(y0 * SCALE), canvas.width, part.height, 0, 0, part.width, part.height);
+      doc.addImage(part.toDataURL("image/jpeg", 0.92), "JPEG", MS, MT, CW, (y1 - y0) / pxPerMm);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(100, 116, 139);
+      doc.text(stamp, MS, PH - MB / 2 + 1.2);
+      doc.text(`Page ${i + 1} sur ${slices.length}`, PW - MS, PH - MB / 2 + 1.2, { align: "right" });
+    });
+    const blob = doc.output("blob"), url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    if (!quiet) showToast("PDF téléchargé : " + name);
+  } catch (e) {
+    console.error(e);
+    showToast("⚠ Erreur lors de la création du PDF.");
+  } finally {
+    box.remove();
+  }
 }
 
 function printInvoice(inv) {
