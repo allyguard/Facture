@@ -548,7 +548,13 @@
     .litem:hover{background:var(--surface2);}
   }
 
-  @page{ margin:12mm; }
+  /* Impression : pas de titre ni de lien du navigateur (Chrome/Edge 131+).
+     Date d'impression à gauche, pages à droite (la date est ajoutée au moment d'imprimer). */
+  @page{ margin:12mm 12mm 16mm;
+    @top-left{content:""} @top-center{content:""} @top-right{content:""} @bottom-center{content:""}
+    @bottom-left{content:""; font-family:Arial,sans-serif; font-size:9pt; color:#64748B}
+    @bottom-right{content:"Page " counter(page) " sur " counter(pages); font-family:Arial,sans-serif; font-size:9pt; color:#64748B}
+  }
   @media print{
     html{zoom:1 !important;}
     html, body{height:auto !important; background:#fff;}
@@ -2005,6 +2011,16 @@ function bindStockTools() {
   }
 }
 
+/* Date d'impression pour le pied de page (aussi via Ctrl+P) */
+function setPrintDate() {
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  const txt = `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  let st = document.getElementById("printDateStyle");
+  if (!st) { st = document.createElement("style"); st.id = "printDateStyle"; document.head.appendChild(st); }
+  st.textContent = `@page{ @bottom-left{ content:"${txt}"; } }`;
+}
+window.addEventListener("beforeprint", setPrintDate);
+
 /* ===================== EVENTS ===================== */
 function bindEvents() {
   document.querySelectorAll("[data-go]").forEach((el) => {
@@ -2459,6 +2475,7 @@ function bindInvoiceDetail() {
     const restore = () => { document.title = oldTitle; window.removeEventListener("afterprint", restore); };
     window.addEventListener("afterprint", restore);
     setTimeout(restore, 4000);
+    setPrintDate();
     window.print();
   };
   const emailBtn = document.getElementById("emailInvoiceBtn");
