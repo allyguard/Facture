@@ -11,6 +11,8 @@
 <meta name="apple-mobile-web-app-title" content="AllyGuard">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -306,6 +308,23 @@
   .inv-doc .totals .grand .v{font-weight:600; font-size:14px;}
   .inv-doc .totals .owing .v{color:#B3432B; font-weight:600; font-size:14px;}
   .inv-doc .totals .owing.settled .v{color:#3E7A52;}
+  /* Style FactureClé : en-tête de tableau bleu, totaux à droite */
+  .inv-doc table.it{margin-top:14px; font-size:13px; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .inv-doc table.it th{background:#2563EB; color:#fff; text-transform:none; letter-spacing:0; font-size:12px; font-weight:700; padding:7px 10px; border-bottom:none;}
+  .inv-doc table.it td{padding:7px 10px; font-size:13px; font-weight:400; color:#0F172A; border-bottom:1px solid #E2E8F0;}
+  .inv-doc table.it td.num, .inv-doc table.it th.num{padding-left:10px; font-weight:400;}
+  .inv-doc table.it th, .inv-doc table.it th.num{font-weight:700;}
+  .inv-doc table.it th.c, .inv-doc table.it td.c{text-align:center;}
+  .inv-doc table.it td.tt{font-weight:700;}
+  .inv-doc table.it th:nth-child(1){width:auto;}
+  .inv-doc .tot2{display:flex; flex-direction:column; align-items:flex-end; margin-top:14px; gap:4px; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .inv-doc .tot2 .tl{display:flex; justify-content:space-between; width:250px; font-size:12.5px; color:#475569;}
+  .inv-doc .tot2 .tl b{font-weight:400; color:#475569; font-variant-numeric:tabular-nums;}
+  .inv-doc .tot2 .tg{border-top:2px solid #2563EB; margin-top:4px; padding-top:8px; font-size:17px; font-weight:800; color:#2563EB; letter-spacing:.01em;}
+  .inv-doc .tot2 .tg b{font-weight:800; color:#2563EB;}
+  .inv-doc .tot2 .tp{font-size:12px; margin-top:2px;}
+  .inv-doc .tot2 .tp.due b{color:#B3432B; font-weight:700;}
+  .inv-doc .tot2 .tp.ok b{color:#3E7A52; font-weight:700;}
   .inv-doc .pay-terms{border-top:1px solid var(--line); padding-top:14px; margin-top:14px;}
   .inv-doc .inv-thanks{
     text-align:center; margin-top:24px; padding-top:16px; border-top:1px solid var(--line);
@@ -501,6 +520,63 @@
   .sync.busy{background:var(--accent-lt); color:var(--accent); border-color:var(--accent-bd);} .sync.busy i{background:var(--accent);}
   .sync.err{background:var(--red-wash); color:var(--red); border-color:var(--red-bd);} .sync.err i{background:var(--red);}
   @media screen and (max-width:430px){ .sync em{display:none;} .sync{padding:8px;} }
+  /* ===== Écran facture (style FactureClé) ===== */
+  .ie-head{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:18px 0 12px;}
+  .ie-head h1{flex:1; text-align:center; font-size:19px; margin:0; font-weight:800; letter-spacing:-.02em;}
+  .ie-head .backbtn{border:1.5px solid var(--line); background:var(--surface); border-radius:9px; padding:7px 12px; font-size:13.5px;}
+  .ie-head .headbtn:disabled{opacity:.5;}
+  .ie-grid{display:grid; gap:0 18px; grid-template-columns:minmax(0,1fr);}
+  .ie-main, .ie-side{min-width:0;}
+  @media screen and (max-width:520px){ .ie-head h1{font-size:16px;} .ie-head .headbtn{padding:9px 12px;} }
+  .ie-main .card:first-child{margin-top:0;}
+  .ie-side{margin-top:14px;}
+  textarea{min-height:76px;}
+  .cli-chip{display:flex; gap:12px; align-items:center; background:var(--green-wash); border:1px solid var(--green-bd); border-radius:12px; padding:12px 14px;}
+  .cli-av{width:40px; height:40px; border-radius:10px; background:var(--green); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none;}
+  .cli-nm{font-weight:800; color:#15803D;}
+  .cli-sub{font-size:12px; color:var(--ink-soft); overflow:hidden; text-overflow:ellipsis;}
+  .add-btns{display:flex; gap:8px; flex-wrap:wrap; padding:12px 16px; border-bottom:1px solid var(--line);}
+  .add-btns button{border:1.5px solid var(--line); background:var(--surface); border-radius:9px; padding:8px 12px; font-family:inherit; font-weight:700; font-size:13px; cursor:pointer; color:var(--ink);}
+  .add-btns button.primary{background:linear-gradient(135deg,var(--accent),var(--indigo)); color:#fff; border-color:transparent;}
+  .pick-row{padding:10px 16px; border-bottom:1px solid var(--line); background:var(--surface2);}
+  .pick-row[hidden]{display:none;}
+  .li-table-wrap{overflow-x:auto;}
+  table.li-table{width:100%; border-collapse:collapse; min-width:700px;}
+  .li-table th{font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--text3); text-align:left; padding:10px 6px; border-bottom:1px solid var(--line); font-weight:700; white-space:nowrap;}
+  .li-table th:first-child, .li-table td:first-child{padding-left:16px;}
+  .li-table th.num{text-align:right;}
+  .li-table td{padding:7px 6px; border-bottom:1px solid var(--line); vertical-align:middle;}
+  .li-table input, .li-table select{padding:8px 9px; font-size:14px; border-width:1px;}
+  .li-table input.num{text-align:right;}
+  .li-table input:disabled{background:var(--surface2); color:var(--text3);}
+  .li-tot{font-weight:800; color:var(--accent); white-space:nowrap; text-align:right;}
+  .li-rm{background:none; border:none; color:var(--text3); cursor:pointer; font-size:15px; padding:6px; border-radius:8px;}
+  .li-rm:hover{color:var(--red); background:var(--red-wash);}
+  .recap{background:linear-gradient(135deg,#1E3A8A,#2563EB); color:#fff; border-radius:var(--radius); padding:18px; box-shadow:0 6px 22px rgba(37,99,235,.30);}
+  .recap .rt{font-size:11px; font-weight:800; letter-spacing:.08em; color:#BFDBFE; margin-bottom:8px;}
+  .recap .rr{display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid rgba(255,255,255,.15); font-size:13.5px;}
+  .recap .rr span{color:#DBEAFE;}
+  .recap .rtot{display:flex; justify-content:space-between; align-items:center; margin-top:12px;}
+  .recap .rtot span{font-weight:800; font-size:13px;}
+  .recap .rtot b{font-size:26px; font-weight:800; letter-spacing:-.02em;}
+  .tiles{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px;}
+  .tile{border-radius:var(--radius); padding:16px 8px; text-align:center; cursor:pointer; font-family:inherit; font-weight:700; font-size:12.5px; display:flex; flex-direction:column; align-items:center; gap:6px; border:1px solid; transition:transform .12s, box-shadow .15s;}
+  .tile:hover{box-shadow:var(--shadow);} .tile:active{transform:scale(.97);}
+  .tile .ti{font-size:20px;}
+  .tile.t1{background:var(--accent-lt); border-color:var(--accent-bd); color:var(--accent-dk);}
+  .tile.t2{background:var(--amber-wash); border-color:var(--amber-bd); color:var(--amber-deep);}
+  .tile.t3{background:#CCFBF1; border-color:#99F6E4; color:#0F766E;}
+  .tile.t4{background:var(--indigo-lt); border-color:#C7D2FE; color:var(--indigo);}
+  .ie-side .btn{margin-top:12px;}
+  main form#invoiceFormEl{max-width:none;}
+  input[type=date]{min-width:0;}
+  @media screen and (max-width:520px){ .ie-tx{grid-template-columns:1fr;} }
+  .li-table td:nth-child(2){min-width:220px;}
+  @media screen and (min-width:1024px){
+    .ie-grid{grid-template-columns:minmax(0,1fr) 310px; align-items:start;}
+    .ie-side{position:sticky; top:84px; margin-top:0;}
+    .ie-head h1{font-size:22px;}
+  }
   .headbtns{display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;}
   .headbtn.ghost{background:var(--surface); color:var(--ink); border:1.5px solid var(--line); box-shadow:none;}
   .headbtn.ghost:hover{border-color:var(--accent); color:var(--accent);}
@@ -869,6 +945,7 @@ let route = { tab: "dash", view: "list", id: null };
 function go(tab, view = "list", id = null) {
   route = { tab, view, id };
   pendingRender = false;
+  if (!(tab === "factures" && view === "form")) draftSnapshot = null;
   render();
   window.scrollTo(0, 0);
 }
@@ -1180,12 +1257,12 @@ function invoiceListHtml(list) {
   return `<div class="list">${list.map((f) => {
     const t = invoiceTotal(f);
     const paid = t.owing <= 0.004;
-    return `<div class="litem" data-go="factures:detail:${f.id}">
+    return `<div class="litem" data-go="factures:${isLocked(f) ? "detail" : "form"}:${f.id}">
       <div class="lmain">
         <div class="lname">Facture #${invNo(f)} — ${escapeHtml(clientName(f.clientId))}</div>
         ${isLocked(f) ? `<div class="lsub">🔒 Année clôturée</div>` : ""}
         <div class="lsub">${fmtDate(f.date)}</div>
-        <span class="tag ${paid ? "paid" : "due"}">${paid ? "Payée" : "Impayée"}</span>
+        ${statutTag(f)}
       </div>
       <div class="lend"><div class="lamt">${money(t.total)} $</div></div>
     </div>`;
@@ -1213,12 +1290,34 @@ function newDraftInvoice(clientId) {
     items: [{ description: "", quantite: 1, prixUnitaire: 0, categorie: "Service", coutUnitaire: 0 }],
     ...(() => { const cid = clientId || (state.clients[0] ? state.clients[0].id : ""); const d = clientTaxDefault(cid); return { tps: d.tps, tvq: d.tvq, taxes: d.tps || d.tvq }; })(),
     montantPaye: 0,
-    note: ""
+    note: "",
+    travaux: "",
+    statut: "ouverte",
+    conditions: "Dû à réception",
+    echeance: todayISO()
   };
 }
+const CONDITIONS = [["Dû à réception", 0], ["Net 15 jours", 15], ["Net 30 jours", 30], ["Net 60 jours", 60]];
+const STATUTS = [["ouverte", "📂 Ouverte"], ["envoyee", "📨 Envoyée"], ["payee", "✅ Payée"]];
+function addDaysISO(iso, n) {
+  const [y, m, d] = (iso || todayISO()).split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + n));
+  return dt.toISOString().slice(0, 10);
+}
+function conditionDays(c) { const f = CONDITIONS.find(([l]) => l === c); return f ? f[1] : 0; }
+function invStatut(inv) {
+  const t = invoiceTotal(inv);
+  if (t.total > 0.004 && t.owing <= 0.004) return "payee";
+  return inv.statut === "envoyee" ? "envoyee" : "ouverte";
+}
+function statutTag(inv) {
+  const st = invStatut(inv);
+  return st === "payee" ? `<span class="tag paid">Payée</span>` : st === "envoyee" ? `<span class="tag sent">Envoyée · impayée</span>` : `<span class="tag due">Impayée</span>`;
+}
+function initials(n) { return String(n || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase() || "?"; }
 
 function invoiceForm(id) {
-  // route.id can be "new" or "new:<clientId>" or an existing invoice id
+  // route.id : "new", "new:<clientId>" ou l'id d'une facture existante
   let editing = false;
   if (id === "new" || (id || "").startsWith("new:")) {
     if (!draftInvoice) {
@@ -1229,86 +1328,148 @@ function invoiceForm(id) {
     editing = true;
     if (!draftInvoice || draftInvoice.id !== id) {
       const existing = state.invoices.find((f) => f.id === id);
+      if (!existing) { go("factures", "list"); return ""; }
       draftInvoice = JSON.parse(JSON.stringify(existing));
     }
   }
   const inv = draftInvoice;
-  const t = invoiceTotal(inv);
+  if (inv.conditions === undefined) inv.conditions = "Dû à réception";
+  if (!inv.echeance) inv.echeance = addDaysISO(inv.date, conditionDays(inv.conditions));
+  if (!inv.statut) inv.statut = "ouverte";
+  if (inv.travaux === undefined) inv.travaux = "";
+  draftSnapshot = draftSnapshot || JSON.stringify(inv);
   const tx = invTaxes(inv);
+  const locked = editing && isLocked(inv);
+  const pct = (x) => (x * 100).toFixed(3).replace(/\.?0+$/, "").replace(".", ",");
+  const stockOpts = (cat) => state.stock.filter((x) => !cat || x.categorie === cat).slice().sort((a, b) => a.nom.localeCompare(b.nom, "fr"))
+    .map((x) => `<option value="${x.id}">${escapeHtml(x.nom)} — ${money(stockPrixReel(x))} $</option>`).join("");
 
   return `
-    <div class="pagehead"><button class="backbtn" id="cancelInvoiceBtn">‹ Annuler</button></div>
-    <h1 style="font-size:19px;margin:0 0 4px;" id="invTitle">${editing ? "Modifier la facture #" + invNo(inv) : "Nouvelle facture #" + invNo(inv)}</h1>
-    ${editing && isLocked(inv) ? `<div class="install-banner" style="display:block;"><b>🔒 Année ${yearOf(inv)} clôturée</b>Cette facture ne peut plus être modifiée. Rouvrez l'année dans Rapports si vous devez la corriger.</div>` : ""}
-    <form id="invoiceFormEl">
-      <label>Client *</label>
-      <select name="clientId" id="pickClient" required>
-        ${state.clients.slice().sort((a, b) => a.nom.localeCompare(b.nom, "fr")).map((c) => `<option value="${c.id}" ${c.id === inv.clientId ? "selected" : ""}>${escapeHtml(c.nom)}</option>`).join("")}
-      </select>
-      <div class="field-row">
-        <div><label>Date</label><input type="date" name="date" value="${inv.date}"></div>
-        <div><label>N° de facture <span id="numPrefix" style="color:var(--accent);">${usesYearNumbering(yearOf(inv)) ? "(" + yearOf(inv) + "-…)" : ""}</span></label><input type="number" name="numero" id="numInput" value="${inv.numero}"></div>
+    <div class="ie-head">
+      <button class="backbtn" id="cancelInvoiceBtn">← Retour</button>
+      <h1 id="invTitle">${editing ? "Facture #" + invNo(inv) : "Nouvelle facture #" + invNo(inv)}</h1>
+      <button class="headbtn amber" id="saveInvoiceBtn" ${locked ? "disabled" : ""}>💾 Enregistrer</button>
+    </div>
+    ${locked ? `<div class="install-banner" style="display:block;margin-bottom:12px;"><b>🔒 Année ${yearOf(inv)} clôturée</b>Cette facture ne peut plus être modifiée. Rouvrez l'année dans Rapports si vous devez la corriger.</div>` : ""}
+    <form id="invoiceFormEl" onsubmit="return false;">
+    <div class="ie-grid">
+      <div class="ie-main">
+
+        <div class="card">
+          <div class="card-h"><div class="ci" style="background:var(--amber-wash);">🧾</div><div class="ct">Numéro &amp; date</div></div>
+          <div class="card-b">
+            <div class="field-row">
+              <div><label style="margin-top:0;">N° de facture <span id="numPrefix" style="color:var(--accent);">${usesYearNumbering(yearOf(inv)) ? "(" + yearOf(inv) + "-…)" : ""}</span></label><input type="number" name="numero" id="numInput" value="${inv.numero}"></div>
+              <div><label style="margin-top:0;">Statut</label>
+                <select id="statutSel">${STATUTS.map(([v, l]) => `<option value="${v}" ${invStatut(inv) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+            </div>
+            <div class="field-row">
+              <div><label>Date</label><input type="date" name="date" id="dateInput" value="${inv.date}"></div>
+              <div><label>Échéance</label><input type="date" id="echInput" value="${inv.echeance}"></div>
+            </div>
+            <label>Conditions de paiement</label>
+            <select id="condSel">${CONDITIONS.map(([l]) => `<option ${inv.conditions === l ? "selected" : ""}>${l}</option>`).join("")}${CONDITIONS.some(([l]) => l === inv.conditions) ? "" : `<option selected>${escapeHtml(inv.conditions)}</option>`}</select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><div class="ci" style="background:var(--green-wash);">👤</div><div class="ct">Client &amp; travaux</div>
+            <button type="button" class="csvbtn" id="changeClientBtn" style="background:var(--surface);color:var(--ink);border-color:var(--line);">Changer</button></div>
+          <div class="card-b">
+            <div id="clientChip">${clientChipHtml(inv.clientId)}</div>
+            <div id="clientPickWrap" style="${inv.clientId ? "display:none;" : ""}margin-top:10px;">
+              <select name="clientId" id="pickClient">
+                <option value="">— Choisir un client —</option>
+                ${state.clients.slice().sort((a, b) => a.nom.localeCompare(b.nom, "fr")).map((c) => `<option value="${c.id}" ${c.id === inv.clientId ? "selected" : ""}>${escapeHtml(c.nom)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="field-row ie-tx">
+              <div><label>Description des travaux</label><textarea id="travauxIn" placeholder="Ex. : Remplacement du disque par un SSD, réinstallation de Windows…">${escapeHtml(inv.travaux || "")}</textarea></div>
+              <div><label>Notes / garantie</label><textarea id="noteIn" placeholder="Ex. : Garantie 90 jours sur la main-d'œuvre.">${escapeHtml(inv.note || "")}</textarea></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><div class="ci" style="background:var(--accent-lt);">🔧</div><div class="ct">Articles &amp; services</div></div>
+          <div class="add-btns">
+            <button type="button" class="primary" data-addmode="stock">📦 Du stock</button>
+            <button type="button" data-addmode="dep">🚗 Déplacement</button>
+            <button type="button" data-addmode="libre">✏️ Ligne libre</button>
+          </div>
+          <div class="pick-row" id="pickStockRow" hidden>
+            <select id="pickStockSel"><option value="">— Choisir un article —</option>${stockOpts("")}</select>
+          </div>
+          <div class="pick-row" id="pickDepRow" hidden>
+            <select id="pickDepSel"><option value="">— Choisir un déplacement —</option>${stockOpts("Déplacement")}</select>
+          </div>
+          <div class="li-table-wrap">
+            <table class="li-table">
+              <thead><tr><th style="width:26px;">#</th><th>Description</th><th style="width:120px;">Catégorie</th><th class="num" style="width:74px;">Qté</th><th class="num" style="width:104px;">Prix vente $</th><th class="num" style="width:96px;">Coût $</th><th class="num" style="width:100px;">Total</th><th style="width:34px;"></th></tr></thead>
+              <tbody id="lineRows">${inv.items.map((it, i) => lineRowHtml(it, i)).join("")}</tbody>
+            </table>
+          </div>
+          <div class="card-b" style="padding-top:12px;">
+            <div class="taxbox" style="margin-top:0;">
+              <label class="taxopt"><input type="checkbox" id="taxTps" ${tx.tps ? "checked" : ""}><span>TPS<small>${pct(state.meta.tpsRate)} %</small></span></label>
+              <label class="taxopt"><input type="checkbox" id="taxTvq" ${tx.tvq ? "checked" : ""}><span>TVQ<small>${pct(state.meta.tvqRate)} %</small></span></label>
+            </div>
+            <div class="helptext">Cochées selon le choix par défaut du client. Vous pouvez les changer pour cette facture.</div>
+          </div>
+        </div>
       </div>
 
-      <label style="margin-top:20px;">Articles / services</label>
-      <div id="lineItemsWrap">
-        ${inv.items.map((it, i) => lineItemHtml(it, i)).join("")}
+      <div class="ie-side">
+        <div class="recap">
+          <div class="rt">📊 RÉCAPITULATIF</div>
+          <div class="rr"><span>Sous-total HT</span><b id="calcSub">0,00 $</b></div>
+          <div class="rr" id="calcTpsRow"><span>TPS ${pct(state.meta.tpsRate)} %</span><b id="calcTps">0,00 $</b></div>
+          <div class="rr" id="calcTvqRow"><span>TVQ ${pct(state.meta.tvqRate)} %</span><b id="calcTvq">0,00 $</b></div>
+          <div class="rtot"><span>TOTAL TTC</span><b id="calcTotal">0,00 $</b></div>
+        </div>
+        <div class="card" style="margin-top:12px;">
+          <div class="card-b">
+            <label style="margin-top:0;">Montant déjà payé ($)</label>
+            <input type="number" step="0.01" name="montantPaye" id="payeIn" value="${inv.montantPaye || 0}">
+            <div class="kv" style="margin-top:6px;"><span class="k">Solde dû</span><span class="v" id="calcOwing">0,00 $</span></div>
+          </div>
+        </div>
+        <div class="tiles">
+          <button type="button" class="tile t1" data-act="apercu"><span class="ti">👁</span>Aperçu client</button>
+          <button type="button" class="tile t2" data-act="pdf"><span class="ti">📄</span>Télécharger PDF</button>
+          <button type="button" class="tile t3" data-act="email"><span class="ti">✉️</span>Envoyer par courriel</button>
+          <button type="button" class="tile t4" data-act="print"><span class="ti">🖨️</span>Imprimer</button>
+        </div>
+        <button type="button" class="btn ghost" id="dupInvoiceBtn">⧉ Dupliquer cette facture</button>
+        ${editing && !locked ? `<button type="button" class="btn danger" id="deleteInvoiceBtn">Supprimer la facture</button>` : ""}
       </div>
-      <button type="button" class="addline" id="addLineBtn">+ Ajouter une ligne</button>
-
-      <label style="margin-top:20px;">Taxes sur cette facture</label>
-      <div class="taxbox">
-        <label class="taxopt"><input type="checkbox" id="taxTps" ${tx.tps ? "checked" : ""}><span>TPS<small>${(state.meta.tpsRate * 100).toFixed(3).replace(/\.?0+$/, "").replace(".", ",")} %</small></span></label>
-        <label class="taxopt"><input type="checkbox" id="taxTvq" ${tx.tvq ? "checked" : ""}><span>TVQ<small>${(state.meta.tvqRate * 100).toFixed(3).replace(/\.?0+$/, "").replace(".", ",")} %</small></span></label>
-      </div>
-      <div class="helptext" id="taxHint">Cochées selon le choix par défaut du client. Vous pouvez les changer pour cette facture.</div>
-
-      <div class="linecard" style="margin-top:16px;">
-        <div class="kv"><span class="k">Sous-total</span><span class="v" id="calcSub">${money(t.sub)} $</span></div>
-        <div class="kv" id="calcTpsRow" style="${tx.tps ? "" : "display:none;"}"><span class="k">TPS</span><span class="v" id="calcTps">${money(t.tps)} $</span></div>
-        <div class="kv" id="calcTvqRow" style="${tx.tvq ? "" : "display:none;"}"><span class="k">TVQ</span><span class="v" id="calcTvq">${money(t.tvq)} $</span></div>
-        <div class="kv"><span class="k">Total</span><span class="v" id="calcTotal">${money(t.total)} $</span></div>
-      </div>
-
-      <label>Montant déjà payé ($)</label>
-      <input type="number" step="0.01" name="montantPaye" value="${inv.montantPaye || 0}">
-
-      <label>Note (optionnel)</label>
-      <textarea name="note" placeholder="Commentaire affiché sur la facture">${escapeHtml(inv.note || "")}</textarea>
-
-      <button class="btn primary" type="submit">${editing ? "Enregistrer les modifications" : "Créer la facture"}</button>
-      ${editing ? `<button type="button" class="btn danger" id="deleteInvoiceBtn">Supprimer la facture</button>` : ""}
+    </div>
     </form>
   `;
 }
+let draftSnapshot = null;
 
-function lineItemHtml(it, i) {
+function pctRate(x) { return (x * 100).toFixed(3).replace(/\.?0+$/, "").replace(".", ","); }
+function clientChipHtml(cid) {
+  const c = state.clients.find((x) => x.id === cid);
+  if (!c) return `<div class="helptext" style="margin-top:0;">Aucun client choisi.</div>`;
+  const sub = [c.tel1, c.courriel, [c.rue1, c.ville].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+  return `<div class="cli-chip"><div class="cli-av">${escapeHtml(initials(c.nom))}</div><div style="min-width:0;"><div class="cli-nm">${escapeHtml(c.nom)}</div>${sub ? `<div class="cli-sub">${escapeHtml(sub)}</div>` : ""}</div></div>`;
+}
+
+function lineRowHtml(it, i) {
   const cat = CATEGORIES.includes(it.categorie) ? it.categorie : "Service";
-  return `
-    <div class="linecard" data-idx="${i}">
-      ${i > 0 || draftInvoice.items.length > 1 ? `<button type="button" class="rm" data-rmline="${i}">✕</button>` : ""}
-      <label style="margin-top:0;">📦 Choisir dans le stock (optionnel)</label>
-      <select class="li-stockpick" data-idx="${i}">
-        <option value="">— Choisir un article du stock —</option>
-        ${state.stock.map((s) => `<option value="${s.id}">${escapeHtml(s.nom)}</option>`).join("")}
-      </select>
-      <label>Description</label>
-      <input type="text" class="li-desc" list="stockNames" data-idx="${i}" value="${escapeHtml(it.description)}" placeholder="Ex. Maintenance informatique">
-      <div class="field-row3" style="margin-top:10px;">
-        <div><label style="margin-top:0;">Qté</label><input type="number" step="0.01" class="li-qte" data-idx="${i}" value="${it.quantite}"></div>
-        <div><label style="margin-top:0;">Prix unit. ($)</label><input type="number" step="0.01" class="li-prix" data-idx="${i}" value="${it.prixUnitaire}"></div>
-        <div><label style="margin-top:0;">Montant</label><input type="text" disabled value="${money(it.quantite * it.prixUnitaire)} $"></div>
-      </div>
-      <label>Catégorie (rapport annuel)</label>
-      <select class="li-cat" data-idx="${i}">
-        ${CATEGORIES.map((c) => `<option value="${c}" ${cat === c ? "selected" : ""}>${c}</option>`).join("")}
-      </select>
-      <div class="li-coutwrap" data-idx="${i}" style="${cat === "Matériel" ? "" : "display:none;"}">
-        <label>Prix coûtant unitaire ($)</label>
-        <input type="number" step="0.01" class="li-cout" data-idx="${i}" value="${it.coutUnitaire || 0}">
-      </div>
-    </div>
-  `;
+  const ic = { "Service": "🛠️", "Déplacement": "🚗", "Matériel": "📦" }[cat];
+  return `<tr data-idx="${i}">
+    <td class="muted small">${ic}</td>
+    <td><input type="text" class="li-desc" data-idx="${i}" list="stockNames" value="${escapeHtml(it.description)}" placeholder="Description"></td>
+    <td><select class="li-cat" data-idx="${i}">${CATEGORIES.map((c) => `<option value="${c}" ${cat === c ? "selected" : ""}>${c}</option>`).join("")}</select></td>
+    <td><input type="number" step="0.01" class="li-qte num" data-idx="${i}" value="${it.quantite}"></td>
+    <td><input type="number" step="0.01" class="li-prix num" data-idx="${i}" value="${it.prixUnitaire}"></td>
+    <td><input type="number" step="0.01" class="li-cout num" data-idx="${i}" value="${it.coutUnitaire || 0}" ${cat === "Matériel" ? "" : "disabled title='Pour le matériel seulement'"}></td>
+    <td class="li-tot" data-tot="${i}">${money(it.quantite * it.prixUnitaire)} $</td>
+    <td><button type="button" class="li-rm" data-rmline="${i}" title="Retirer la ligne">✕</button></td>
+  </tr>`;
 }
 
 function invoiceDetail(id) {
@@ -1318,8 +1479,9 @@ function invoiceDetail(id) {
   const t = invoiceTotal(inv);
   const paid = t.owing <= 0.004;
   return `
-    <div class="pagehead"><button class="backbtn" data-go="factures:list">‹ Factures</button>
-      ${isLocked(inv) ? `<span class="tag" style="background:var(--surface2);color:var(--ink-soft);border-color:var(--line);">🔒 Année ${yearOf(inv)} clôturée</span>` : `<button class="headbtn" data-go="factures:form:${inv.id}">Modifier</button>`}
+    <div class="pagehead">${isLocked(inv)
+      ? `<button class="backbtn" data-go="factures:list">‹ Factures</button><span class="tag" style="background:var(--surface2);color:var(--ink-soft);border-color:var(--line);">🔒 Année ${yearOf(inv)} clôturée</span>`
+      : `<button class="backbtn" data-go="factures:form:${inv.id}">‹ Retour à la facture</button><button class="headbtn" data-go="factures:list">Toutes les factures</button>`}
     </div>
     <div class="inv-doc" id="printArea">
       <div class="idhead">
@@ -1337,6 +1499,7 @@ function invoiceDetail(id) {
           <div class="tiny muted">FACTURE</div>
           <b>#${invNo(inv)}</b>
           <div class="small muted">${fmtDate(inv.date)}</div>
+          ${inv.echeance ? `<div class="tiny muted" style="margin-top:2px;">Échéance ${fmtDate(inv.echeance)}${inv.conditions ? " · " + escapeHtml(inv.conditions) : ""}</div>` : ""}
         </div>
       </div>
       <div class="soldto billto">
@@ -1347,22 +1510,27 @@ function invoiceDetail(id) {
           ${c && (c.ville || c.codePostal) ? `<div class="small muted">${escapeHtml(c.ville)}${c.codePostal ? ", " + escapeHtml(c.codePostal) : ""}</div>` : ""}
         </div>
       </div>
-      <table>
-        <thead><tr><th>Description</th><th class="num">Qté</th><th class="num">Prix</th><th class="num">Montant</th></tr></thead>
+      ${inv.travaux ? `<div class="soldto" style="margin-top:0;border-top:none;padding-top:0;margin-bottom:4px;">
+        <div class="lbl">Travaux effectués</div>
+        <div class="small" style="margin-top:4px;white-space:pre-line;">${escapeHtml(inv.travaux)}</div>
+      </div>` : ""}
+      <table class="it">
+        <thead><tr><th>Description</th><th class="c">Quantité</th><th class="num">Prix unitaire</th><th class="num">Total</th></tr></thead>
         <tbody>
-          ${inv.items.map((it) => `<tr><td>${escapeHtml(it.description || "—")}</td><td class="num">${it.quantite}</td><td class="num">${money(it.prixUnitaire)} $</td><td class="num">${money(it.quantite * it.prixUnitaire)} $</td></tr>`).join("")}
+          ${inv.items.map((it) => `<tr><td>${escapeHtml(it.description || "—")}</td><td class="c">${String(it.quantite).replace(".", ",")}${it.unite && !/^(chaque|unité)$/i.test(it.unite) ? " " + escapeHtml(it.unite.toLowerCase()) : ""}</td><td class="num">${money(it.prixUnitaire)} $</td><td class="num tt">${money(it.quantite * it.prixUnitaire)} $</td></tr>`).join("")}
         </tbody>
       </table>
-      <div class="totals">
-        <div class="kv"><span class="k">Sous-total</span><span class="v">${money(t.sub)} $</span></div>
-        ${invTaxes(inv).tps ? `<div class="kv"><span class="k">TPS</span><span class="v">${money(t.tps)} $</span></div>` : ""}${invTaxes(inv).tvq ? `<div class="kv"><span class="k">TVQ</span><span class="v">${money(t.tvq)} $</span></div>` : ""}
-        <div class="kv grand"><span class="k">Total</span><span class="v">${money(t.total)} $</span></div>
-        <div class="kv"><span class="k">Montant payé</span><span class="v">${money(inv.montantPaye || 0)} $</span></div>
-        <div class="kv owing ${paid ? "settled" : ""}"><span class="k">Solde dû</span><span class="v">${money(t.owing)} $</span></div>
+      <div class="tot2">
+        <div class="tl"><span>Sous-total :</span><b>${money(t.sub)} $</b></div>
+        ${invTaxes(inv).tps ? `<div class="tl"><span>TPS (${pctRate(state.meta.tpsRate)} %) :</span><b>${money(t.tps)} $</b></div>` : ""}
+        ${invTaxes(inv).tvq ? `<div class="tl"><span>TVQ (${pctRate(state.meta.tvqRate)} %) :</span><b>${money(t.tvq)} $</b></div>` : ""}
+        <div class="tl tg"><span>TOTAL TTC :</span><b>${money(t.total)} $</b></div>
+        ${(inv.montantPaye || 0) > 0.004 || !paid ? `<div class="tl tp"><span>Montant payé :</span><b style="font-weight:400;color:#475569;">${money(inv.montantPaye || 0)} $</b></div>
+        <div class="tl tp ${paid ? "ok" : "due"}"><span>Solde dû :</span><b>${money(t.owing)} $</b></div>` : ""}
       </div>
       ${inv.note ? `<div class="soldto" style="margin-top:10px;">
-        <div class="lbl">Commentaire</div>
-        <div class="small" style="margin-top:4px;">${escapeHtml(inv.note)}</div>
+        <div class="lbl">Notes / garantie</div>
+        <div class="small" style="margin-top:4px;white-space:pre-line;">${escapeHtml(inv.note)}</div>
       </div>` : ""}
       ${state.company.modalites || state.company.interacCourriel ? `<div class="soldto pay-terms">
         <div class="lbl">Modalités de paiement</div>
@@ -1372,7 +1540,8 @@ function invoiceDetail(id) {
       <div class="inv-thanks">Merci de votre confiance${state.company.entreprise || state.company.nom ? " — " + escapeHtml(state.company.entreprise || state.company.nom) : ""}</div>
     </div>
     <div class="fab-actions">
-      <button class="btn ghost" id="printInvoiceBtn">🖨️ Imprimer / PDF</button>
+      <button class="btn ghost" id="printInvoiceBtn">🖨️ Imprimer</button>
+      <button class="btn ghost" id="pdfInvoiceBtn">📄 Télécharger PDF</button>
       <button class="btn ${paid ? "ghost" : "amber"}" id="togglePaidBtn">${paid ? "Marquer impayée" : "Marquer payée"}</button>
     </div>
     <button class="btn primary no-print" id="emailInvoiceBtn" ${c && c.courriel ? "" : "disabled"}>✉️ Envoyer la facture au client${c && c.courriel ? "" : " (aucun courriel enregistré)"}</button>
@@ -2027,7 +2196,7 @@ function bindEvents() {
     el.onclick = (e) => {
       const [tab, view, ...rest] = el.dataset.go.split(":");
       const id = rest.join(":");
-      if (tab === "factures" && view === "form") draftInvoice = null; // fresh draft
+      if (tab === "factures" && view === "form") { draftInvoice = null; draftSnapshot = null; } // fresh draft
       go(tab, view || "list", id || null);
     };
   });
@@ -2271,187 +2440,225 @@ function bindStockForm() {
 
 function bindInvoiceForm() {
   const f = document.getElementById("invoiceFormEl");
-  if (!f) return;
+  if (!f || !document.getElementById("lineRows")) return;
+  const inv = draftInvoice;
 
-  // stock datalist for description autofill
-  if (!document.getElementById("stockNames")) {
-    const dl = document.createElement("datalist");
-    dl.id = "stockNames";
-    dl.innerHTML = state.stock.map((s) => `<option value="${escapeHtml(s.nom)}">`).join("");
-    document.body.appendChild(dl);
-  }
+  let dl = document.getElementById("stockNames");
+  if (!dl) { dl = document.createElement("datalist"); dl.id = "stockNames"; document.body.appendChild(dl); }
+  dl.innerHTML = state.stock.map((x) => `<option value="${escapeHtml(x.nom)}">`).join("");
 
   const recalc = () => {
-    const sub = draftInvoice.items.reduce((s, it) => s + (it.quantite * it.prixUnitaire || 0), 0);
-    const onTps = document.getElementById("taxTps").checked;
-    const onTvq = document.getElementById("taxTvq").checked;
-    setInvTaxes(draftInvoice, onTps, onTvq);
-    const tps = onTps ? sub * state.meta.tpsRate : 0;
-    const tvq = onTvq ? sub * state.meta.tvqRate : 0;
-    document.getElementById("calcSub").textContent = money(sub) + " $";
-    document.getElementById("calcTps").textContent = money(tps) + " $";
-    document.getElementById("calcTvq").textContent = money(tvq) + " $";
-    document.getElementById("calcTpsRow").style.display = onTps ? "" : "none";
-    document.getElementById("calcTvqRow").style.display = onTvq ? "" : "none";
-    document.getElementById("calcTotal").textContent = money(sub + tps + tvq) + " $";
+    setInvTaxes(inv, document.getElementById("taxTps").checked, document.getElementById("taxTvq").checked);
+    inv.montantPaye = parseFloat(document.getElementById("payeIn").value) || 0;
+    const t = invoiceTotal(inv), tx = invTaxes(inv);
+    document.getElementById("calcSub").textContent = money(t.sub) + " $";
+    document.getElementById("calcTps").textContent = money(t.tps) + " $";
+    document.getElementById("calcTvq").textContent = money(t.tvq) + " $";
+    document.getElementById("calcTpsRow").style.display = tx.tps ? "" : "none";
+    document.getElementById("calcTvqRow").style.display = tx.tvq ? "" : "none";
+    document.getElementById("calcTotal").textContent = money(t.total) + " $";
+    document.getElementById("calcOwing").textContent = money(t.owing) + " $";
+    inv.items.forEach((it, i) => { const td = document.querySelector(`[data-tot="${i}"]`); if (td) td.textContent = money(it.quantite * it.prixUnitaire) + " $"; });
+    const st = document.getElementById("statutSel");
+    if (st) st.value = invStatut(inv);
   };
-
-  document.querySelectorAll(".li-stockpick").forEach((sel) => {
-    sel.onchange = () => {
-      const i = +sel.dataset.idx;
-      const match = state.stock.find((s) => s.id === sel.value);
-      if (!match) return;
-      const prixReel = stockPrixReel(match);
-      draftInvoice.items[i].description = match.nom;
-      draftInvoice.items[i].prixUnitaire = prixReel;
-      draftInvoice.items[i].categorie = CATEGORIES.includes(match.categorie) ? match.categorie : "Service";
-      draftInvoice.items[i].coutUnitaire = stockCoutReel(match);
-      const card = sel.closest(".linecard");
-      card.querySelector(".li-desc").value = match.nom;
-      card.querySelector(".li-prix").value = prixReel;
-      card.querySelector('input[disabled]').value = money(draftInvoice.items[i].quantite * prixReel) + " $";
-      card.querySelector(".li-cat").value = draftInvoice.items[i].categorie;
-      card.querySelector(".li-cout").value = draftInvoice.items[i].coutUnitaire;
-      card.querySelector(".li-coutwrap").style.display = draftInvoice.items[i].categorie === "Matériel" ? "" : "none";
-      recalc();
-    };
-  });
-  document.querySelectorAll(".li-desc").forEach((inp) => {
-    inp.oninput = () => {
-      const i = +inp.dataset.idx;
-      draftInvoice.items[i].description = inp.value;
-      const match = state.stock.find((s) => s.nom === inp.value);
-      if (match) {
-        const prixReel2 = stockPrixReel(match);
-        draftInvoice.items[i].prixUnitaire = prixReel2;
-        draftInvoice.items[i].categorie = CATEGORIES.includes(match.categorie) ? match.categorie : "Service";
-        draftInvoice.items[i].coutUnitaire = stockCoutReel(match);
-        const card = inp.closest(".linecard");
-        card.querySelector(".li-prix").value = prixReel2;
-        card.querySelector('input[disabled]').value = money(draftInvoice.items[i].quantite * prixReel2) + " $";
-        card.querySelector(".li-cat").value = draftInvoice.items[i].categorie;
-        card.querySelector(".li-cout").value = draftInvoice.items[i].coutUnitaire;
-        card.querySelector(".li-coutwrap").style.display = draftInvoice.items[i].categorie === "Matériel" ? "" : "none";
+  const redrawLines = () => {
+    document.getElementById("lineRows").innerHTML = inv.items.map((it, i) => lineRowHtml(it, i)).join("");
+    bindLines(); recalc();
+  };
+  const applyStock = (i, x) => {
+    inv.items[i].description = x.nom;
+    inv.items[i].prixUnitaire = stockPrixReel(x);
+    inv.items[i].categorie = CATEGORIES.includes(x.categorie) ? x.categorie : "Service";
+    inv.items[i].coutUnitaire = stockCoutReel(x);
+    inv.items[i].unite = x.unite || "";
+  };
+  const bindLines = () => {
+    document.querySelectorAll(".li-desc").forEach((el) => {
+      el.oninput = () => {
+        const i = +el.dataset.idx;
+        inv.items[i].description = el.value;
+        const x = state.stock.find((s2) => s2.nom === el.value);
+        if (!x) inv.items[i].unite = "";
+        if (x) { applyStock(i, x); redrawLines(); }
+      };
+    });
+    document.querySelectorAll(".li-qte, .li-prix, .li-cout").forEach((el) => {
+      el.oninput = () => {
+        const i = +el.dataset.idx, k = el.classList.contains("li-qte") ? "quantite" : el.classList.contains("li-prix") ? "prixUnitaire" : "coutUnitaire";
+        inv.items[i][k] = parseFloat(el.value) || 0;
         recalc();
+      };
+    });
+    document.querySelectorAll(".li-cat").forEach((el) => {
+      el.onchange = () => { inv.items[+el.dataset.idx].categorie = el.value; redrawLines(); };
+    });
+    document.querySelectorAll("[data-rmline]").forEach((btn) => {
+      btn.onclick = () => {
+        inv.items.splice(+btn.dataset.rmline, 1);
+        if (!inv.items.length) inv.items.push({ description: "", quantite: 1, prixUnitaire: 0, categorie: "Service", coutUnitaire: 0 });
+        redrawLines();
+      };
+    });
+  };
+  bindLines();
+
+  // Ajout de lignes
+  const blankIdx = () => inv.items.findIndex((it) => !it.description.trim() && !it.prixUnitaire);
+  const addFromStock = (sel) => {
+    const x = state.stock.find((s2) => s2.id === sel.value);
+    if (!x) return;
+    let i = blankIdx();
+    if (i < 0) { inv.items.push({ description: "", quantite: 1, prixUnitaire: 0, categorie: "Service", coutUnitaire: 0 }); i = inv.items.length - 1; }
+    applyStock(i, x);
+    sel.value = ""; sel.closest(".pick-row").hidden = true;
+    redrawLines();
+  };
+  document.getElementById("pickStockSel").onchange = (e) => addFromStock(e.target);
+  document.getElementById("pickDepSel").onchange = (e) => addFromStock(e.target);
+  document.querySelectorAll("[data-addmode]").forEach((btn) => {
+    btn.onclick = () => {
+      const m = btn.dataset.addmode;
+      const rs = document.getElementById("pickStockRow"), rd = document.getElementById("pickDepRow");
+      if (m === "libre") {
+        rs.hidden = rd.hidden = true;
+        inv.items.push({ description: "", quantite: 1, prixUnitaire: 0, categorie: "Service", coutUnitaire: 0 });
+        redrawLines();
+        const last = document.querySelectorAll(".li-desc"); if (last.length) last[last.length - 1].focus();
+        return;
+      }
+      const row = m === "stock" ? rs : rd, other = m === "stock" ? rd : rs;
+      other.hidden = true; row.hidden = !row.hidden;
+      if (!row.hidden) {
+        const sel = row.querySelector("select");
+        if (sel.options.length <= 1) { showToast(m === "stock" ? "Aucun article dans le Stock." : "Aucun article « Déplacement » dans le Stock."); row.hidden = true; return; }
+        sel.focus();
       }
     };
   });
-  document.querySelectorAll(".li-qte, .li-prix").forEach((inp) => {
-    inp.oninput = () => {
-      const i = +inp.dataset.idx;
-      const card = inp.closest(".linecard");
-      draftInvoice.items[i].quantite = parseFloat(card.querySelector(".li-qte").value) || 0;
-      draftInvoice.items[i].prixUnitaire = parseFloat(card.querySelector(".li-prix").value) || 0;
-      card.querySelector('input[disabled]').value = money(draftInvoice.items[i].quantite * draftInvoice.items[i].prixUnitaire) + " $";
-      recalc();
-    };
-  });
-  document.querySelectorAll(".li-cat").forEach((sel) => {
-    sel.onchange = () => {
-      const i = +sel.dataset.idx;
-      draftInvoice.items[i].categorie = sel.value;
-      const card = sel.closest(".linecard");
-      card.querySelector(".li-coutwrap").style.display = sel.value === "Matériel" ? "" : "none";
-    };
-  });
-  document.querySelectorAll(".li-cout").forEach((inp) => {
-    inp.oninput = () => {
-      const i = +inp.dataset.idx;
-      draftInvoice.items[i].coutUnitaire = parseFloat(inp.value) || 0;
-    };
-  });
-  document.querySelectorAll("[data-rmline]").forEach((btn) => {
-    btn.onclick = () => {
-      const i = +btn.dataset.rmline;
-      draftInvoice.items.splice(i, 1);
-      document.getElementById("lineItemsWrap").innerHTML = draftInvoice.items.map((it, idx) => lineItemHtml(it, idx)).join("");
-      bindInvoiceForm();
-      recalc();
-    };
-  });
-  const addBtn = document.getElementById("addLineBtn");
-  if (addBtn) addBtn.onclick = () => {
-    draftInvoice.items.push({ description: "", quantite: 1, prixUnitaire: 0, categorie: "Service", coutUnitaire: 0 });
-    document.getElementById("lineItemsWrap").innerHTML = draftInvoice.items.map((it, idx) => lineItemHtml(it, idx)).join("");
-    bindInvoiceForm();
-    recalc();
-  };
-  ["taxTps", "taxTvq"].forEach((idTx) => {
-    const el = document.getElementById(idTx);
-    if (el) el.onchange = recalc;
-  });
-  // Nouvelle facture : changer de client applique ses taxes par défaut
+
+  // Client
   const pick = document.getElementById("pickClient");
-  if (pick) pick.onchange = () => {
-    draftInvoice.clientId = pick.value;
-    if (!draftInvoice.id) {
+  document.getElementById("changeClientBtn").onclick = () => {
+    const w = document.getElementById("clientPickWrap"); w.style.display = w.style.display === "none" ? "" : "none"; if (w.style.display === "") pick.focus();
+  };
+  pick.onchange = () => {
+    inv.clientId = pick.value;
+    document.getElementById("clientChip").innerHTML = clientChipHtml(inv.clientId);
+    if (pick.value) document.getElementById("clientPickWrap").style.display = "none";
+    if (!inv.id) {
       const d = clientTaxDefault(pick.value);
       document.getElementById("taxTps").checked = d.tps;
       document.getElementById("taxTvq").checked = d.tvq;
-      recalc();
     }
+    recalc();
   };
+  document.getElementById("travauxIn").oninput = (e) => { inv.travaux = e.target.value; };
+  document.getElementById("noteIn").oninput = (e) => { inv.note = e.target.value; };
 
-  const dateIn = f.querySelector('input[name="date"]');
-  const numIn = document.getElementById("numInput");
-  if (dateIn && numIn) dateIn.onchange = () => {
-    draftInvoice.date = dateIn.value || todayISO();
-    if (!draftInvoice.id) { draftInvoice.numero = nextNumberFor(draftInvoice.date); numIn.value = draftInvoice.numero; }
-    const y = yearOf(draftInvoice);
+  // Numéro, date, échéance, conditions, statut
+  const dateIn = document.getElementById("dateInput"), numIn = document.getElementById("numInput");
+  const echIn = document.getElementById("echInput"), condSel = document.getElementById("condSel");
+  const refreshTitle = () => {
+    const y = yearOf(inv);
     document.getElementById("numPrefix").textContent = usesYearNumbering(y) ? `(${y}-…)` : "";
-    document.getElementById("invTitle").textContent = (draftInvoice.id ? "Modifier la facture #" : "Nouvelle facture #") + invNo(draftInvoice);
-    if (isYearClosed(y)) showToast(`Attention : l'année ${y} est clôturée.`);
+    document.getElementById("invTitle").textContent = (inv.id ? "Facture #" : "Nouvelle facture #") + invNo(inv);
   };
+  numIn.oninput = () => { inv.numero = parseInt(numIn.value, 10) || inv.numero; refreshTitle(); };
+  dateIn.onchange = () => {
+    inv.date = dateIn.value || todayISO();
+    if (!inv.id) { inv.numero = nextNumberFor(inv.date); numIn.value = inv.numero; }
+    inv.echeance = addDaysISO(inv.date, conditionDays(inv.conditions)); echIn.value = inv.echeance;
+    refreshTitle();
+    if (isYearClosed(yearOf(inv))) showToast(`Attention : l'année ${yearOf(inv)} est clôturée.`);
+  };
+  condSel.onchange = () => { inv.conditions = condSel.value; inv.echeance = addDaysISO(inv.date, conditionDays(inv.conditions)); echIn.value = inv.echeance; };
+  echIn.onchange = () => { inv.echeance = echIn.value; };
+  document.getElementById("statutSel").onchange = (e) => {
+    const v = e.target.value, t = invoiceTotal(inv);
+    if (v === "payee") { inv.montantPaye = t.total; inv.statut = "envoyee"; }
+    else { if (t.owing <= 0.004) inv.montantPaye = 0; inv.statut = v; }
+    document.getElementById("payeIn").value = inv.montantPaye;
+    recalc();
+  };
+  ["taxTps", "taxTvq"].forEach((k) => { document.getElementById(k).onchange = recalc; });
+  document.getElementById("payeIn").oninput = recalc;
+  recalc();
 
-  const cancelBtn = document.getElementById("cancelInvoiceBtn");
-  if (cancelBtn) cancelBtn.onclick = () => {
-    draftInvoice = null;
+  // Enregistrer (retourne la facture enregistrée, ou null)
+  const save = (quiet) => {
+    inv.numero = parseInt(numIn.value, 10) || inv.numero;
+    inv.date = dateIn.value || todayISO();
+    if (!inv.clientId) { showToast("Choisissez un client."); document.getElementById("clientPickWrap").style.display = ""; return null; }
+    if (isYearClosed(yearOf(inv))) { showToast(`L'année ${yearOf(inv)} est clôturée. Rouvrez-la dans Rapports pour la modifier.`); return null; }
+    if (inv.id) {
+      const before = state.invoices.find((x) => x.id === inv.id);
+      if (before && isLocked(before)) { showToast(`L'année ${yearOf(before)} est clôturée.`); return null; }
+    }
+    if (state.invoices.some((x) => x.id !== inv.id && yearOf(x) === yearOf(inv) && x.numero === inv.numero && usesYearNumbering(yearOf(x)))) {
+      showToast(`Le numéro ${invNo(inv)} existe déjà.`); return null;
+    }
+    const items = inv.items.filter((it) => it.description.trim() || it.quantite * it.prixUnitaire);
+    if (!items.length) { showToast("Ajoutez au moins une ligne."); return null; }
+    inv.items = items;
+    inv.travaux = (inv.travaux || "").trim(); inv.note = (inv.note || "").trim();
+    const copy = JSON.parse(JSON.stringify(inv));
+    if (inv.id) {
+      const idx = state.invoices.findIndex((x) => x.id === inv.id);
+      if (idx >= 0) state.invoices[idx] = copy; else state.invoices.push(copy);
+    } else {
+      inv.id = copy.id = uid("f");
+      state.invoices.push(copy);
+      if (!usesYearNumbering(yearOf(inv)) && inv.numero >= state.meta.nextInvoiceNumber) state.meta.nextInvoiceNumber = inv.numero + 1;
+    }
+    persist("invoices");
+    draftSnapshot = JSON.stringify(inv);
+    route.id = inv.id;
+    if (!quiet) showToast("Facture enregistrée");
+    refreshTitle();
+    const delWrap = document.getElementById("deleteInvoiceBtn");
+    if (!delWrap) render();
+    return copy;
+  };
+  document.getElementById("saveInvoiceBtn").onclick = () => save(false);
+
+  document.getElementById("cancelInvoiceBtn").onclick = () => {
+    if (draftSnapshot && JSON.stringify(inv) !== draftSnapshot && !confirm("Quitter sans enregistrer les changements ?")) return;
+    draftInvoice = null; draftSnapshot = null;
     go("factures", "list");
   };
 
-  f.onsubmit = async (e) => {
-    e.preventDefault();
-    const fd = new FormData(f);
-    draftInvoice.clientId = fd.get("clientId");
-    draftInvoice.date = fd.get("date") || todayISO();
-    draftInvoice.numero = parseInt(fd.get("numero"), 10) || draftInvoice.numero;
-    if (isYearClosed(yearOf(draftInvoice))) { showToast(`L'année ${yearOf(draftInvoice)} est clôturée. Rouvrez-la dans Rapports pour la modifier.`); return; }
-    if (draftInvoice.id) {
-      const before = state.invoices.find((x) => x.id === draftInvoice.id);
-      if (before && isLocked(before)) { showToast(`L'année ${yearOf(before)} est clôturée.`); return; }
-    }
-    if (state.invoices.some((x) => x.id !== draftInvoice.id && yearOf(x) === yearOf(draftInvoice) && x.numero === draftInvoice.numero && usesYearNumbering(yearOf(x)))) {
-      showToast(`Le numéro ${invNo(draftInvoice)} existe déjà.`); return;
-    }
-    draftInvoice.montantPaye = parseFloat(fd.get("montantPaye")) || 0;
-    draftInvoice.note = fd.get("note").trim();
-    draftInvoice.items = draftInvoice.items.filter((it) => it.description.trim() || it.quantite || it.prixUnitaire);
-    if (!draftInvoice.items.length) { showToast("Ajoutez au moins une ligne."); return; }
+  // Tuiles
+  document.querySelectorAll("[data-act]").forEach((btn) => {
+    btn.onclick = () => {
+      const act = btn.dataset.act;
+      const saved = isLocked(inv) ? state.invoices.find((x) => x.id === inv.id) : save(true);
+      if (!saved) return;
+      if (act === "pdf") { downloadInvoicePdf(saved); return; }
+      if (act === "email") { emailInvoice(saved); return; }
+      draftInvoice = null; draftSnapshot = null;
+      go("factures", "detail", saved.id);
+      if (act === "print") setTimeout(() => printInvoice(saved), 150);
+    };
+  });
 
-    if (draftInvoice.id) {
-      const idx = state.invoices.findIndex((x) => x.id === draftInvoice.id);
-      state.invoices[idx] = draftInvoice;
-    } else {
-      draftInvoice.id = uid("f");
-      state.invoices.push(draftInvoice);
-      if (!usesYearNumbering(yearOf(draftInvoice)) && draftInvoice.numero >= state.meta.nextInvoiceNumber) {
-        state.meta.nextInvoiceNumber = draftInvoice.numero + 1;
-        persist("meta");
-      }
-    }
-    persist("invoices");
-    showToast("Facture enregistrée");
-    const savedId = draftInvoice.id;
-    draftInvoice = null;
-    go("factures", "detail", savedId);
+  document.getElementById("dupInvoiceBtn").onclick = () => {
+    const src = JSON.parse(JSON.stringify(inv));
+    const d = todayISO();
+    draftInvoice = { ...src, id: null, date: d, numero: nextNumberFor(d), montantPaye: 0, statut: "ouverte", echeance: addDaysISO(d, conditionDays(src.conditions)) };
+    draftSnapshot = null;
+    route = { tab: "factures", view: "form", id: "new" };
+    render(); window.scrollTo(0, 0);
+    showToast("Copie créée : vérifiez puis enregistrez");
   };
+
   const delBtn = document.getElementById("deleteInvoiceBtn");
   if (delBtn) delBtn.onclick = () => {
-    if (isLocked(draftInvoice)) { showToast(`L'année ${yearOf(draftInvoice)} est clôturée.`); return; }
+    if (isLocked(inv)) { showToast(`L'année ${yearOf(inv)} est clôturée.`); return; }
     if (!confirm("Supprimer cette facture ?")) return;
-    state.invoices = state.invoices.filter((x) => x.id !== draftInvoice.id);
+    state.invoices = state.invoices.filter((x) => x.id !== inv.id);
     persist("invoices");
-    draftInvoice = null;
+    draftInvoice = null; draftSnapshot = null;
     showToast("Facture supprimée");
     go("factures", "list");
   };
@@ -2464,62 +2671,151 @@ function slugify(s) {
     .replace(/^_+|_+$/g, "") || "client";
 }
 
-function bindInvoiceDetail() {
-  const printBtn = document.getElementById("printInvoiceBtn");
-  if (printBtn) printBtn.onclick = () => {
-    const inv = state.invoices.find((f) => f.id === route.id);
-    const c = state.clients.find((x) => x.id === inv.clientId);
-    const dateStr = (inv.date || todayISO()).replace(/-/g, "");
-    const oldTitle = document.title;
-    document.title = `${invNo(inv)}-${dateStr}-${slugify(c ? c.nom : "client")}`;
-    const restore = () => { document.title = oldTitle; window.removeEventListener("afterprint", restore); };
-    window.addEventListener("afterprint", restore);
-    setTimeout(restore, 4000);
-    setPrintDate();
-    window.print();
+/* PDF de la facture : même en-tête que l'impression */
+function downloadInvoicePdf(inv, quiet) {
+  if (!window.jspdf || !window.jspdf.jsPDF) { showToast("⚠ Module PDF non chargé : vérifiez la connexion Internet."); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: "mm", format: "letter" });
+  const co = state.company, c = state.clients.find((x) => x.id === inv.clientId);
+  const t = invoiceTotal(inv), tx = invTaxes(inv);
+  const INK = [27, 36, 48], GREY = [74, 85, 104], AMB = [180, 112, 15], LINE = [228, 231, 236];
+  const $ = (n) => money(n) + " $";
+  // En-tête gauche : logo + coordonnées
+  let ly = 12;
+  try { const pr = doc.getImageProperties(LOGO_FULL); let w = 46, h = pr.height * w / pr.width; doc.addImage(LOGO_FULL, "PNG", 14, ly, w, h); ly += h + 5; } catch (e) { ly = 16; }
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...GREY);
+  const left = [co.nom, co.rue, [[co.ville, co.province].filter(Boolean).join(", "), co.codePostal].filter(Boolean).join(" "), co.courriel, co.siteWeb,
+    tx.tps && co.tpsNo ? "No TPS : " + co.tpsNo : "", tx.tvq && co.tvqNo ? "No TVQ : " + co.tvqNo : ""].filter(Boolean);
+  left.forEach((l) => { doc.text(String(l), 14, ly); ly += 4.4; });
+  // En-tête droite
+  doc.setFontSize(8.5); doc.text("FACTURE", 202, 16, { align: "right", charSpace: 0.4 });
+  doc.setFont("helvetica", "bold"); doc.setFontSize(15); doc.setTextColor(...AMB); doc.text("#" + invNo(inv), 202, 23, { align: "right" });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...GREY); doc.text(fmtDate(inv.date), 202, 29, { align: "right" });
+  if (inv.echeance) { doc.setFontSize(8); doc.text(`Échéance ${fmtDate(inv.echeance)}${inv.conditions ? " · " + inv.conditions : ""}`, 202, 34, { align: "right" }); }
+  let y = Math.max(ly, 38) + 2;
+  doc.setDrawColor(...LINE); doc.setLineWidth(0.3); doc.line(14, y, 202, y);
+  // Facturé à (centré)
+  y += 8;
+  doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...GREY); doc.text("FACTURÉ À", 86, y); y += 6;
+  doc.setFontSize(11); doc.setTextColor(...INK); doc.text(c ? c.nom : "Client supprimé", 86, y); y += 5;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...GREY);
+  [c && c.rue1, c && [c.ville, c.codePostal].filter(Boolean).join(", ")].filter(Boolean).forEach((l) => { doc.text(String(l), 86, y); y += 4.6; });
+  y += 4;
+  if (inv.travaux) {
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...GREY); doc.text("TRAVAUX EFFECTUÉS", 14, y); y += 5;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...INK);
+    const tl = doc.splitTextToSize(inv.travaux, 188); doc.text(tl, 14, y); y += tl.length * 4.4 + 3;
+  }
+  doc.autoTable({
+    startY: y,
+    head: [["Description", "Quantité", "Prix unitaire", "Total"]],
+    didParseCell: (d) => { if (d.section === "head") d.cell.styles.halign = d.column.index === 1 ? "center" : d.column.index > 1 ? "right" : "left"; },
+    body: inv.items.map((it) => [it.description || "—", String(it.quantite).replace(".", ",") + (it.unite && !/^(chaque|unité)$/i.test(it.unite) ? " " + it.unite.toLowerCase() : ""), $(it.prixUnitaire), $(it.quantite * it.prixUnitaire)]),
+    theme: "plain",
+    styles: { fontSize: 9.5, cellPadding: { top: 2.4, bottom: 2.4, left: 3, right: 3 }, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: { bottom: 0.25 } },
+    headStyles: { fontSize: 8.5, fontStyle: "bold", textColor: [255, 255, 255], fillColor: [37, 99, 235], lineWidth: 0 },
+    columnStyles: { 0: { cellWidth: 98 }, 1: { cellWidth: 28, halign: "center" }, 2: { cellWidth: 32, halign: "right" }, 3: { cellWidth: 30, halign: "right", fontStyle: "bold" } },
+    margin: { left: 14, right: 14 }
+  });
+  y = doc.lastAutoTable.finalY + 4;
+  if (y > 225) { doc.addPage(); y = 20; }
+  // Totaux alignés à droite (style FactureClé)
+  const tl = (k, v, opt = {}) => {
+    doc.setFont("helvetica", opt.bold ? "bold" : "normal"); doc.setFontSize(opt.size || 9);
+    doc.setTextColor(...(opt.color || GREY));
+    doc.text(k, 140, y); doc.setTextColor(...(opt.vcolor || opt.color || GREY)); doc.text(v, 202, y, { align: "right" });
+    y += opt.step || 5.2;
   };
-  const emailBtn = document.getElementById("emailInvoiceBtn");
-  if (emailBtn && !emailBtn.disabled) emailBtn.onclick = () => {
-    const inv = state.invoices.find((f) => f.id === route.id);
-    const c = state.clients.find((x) => x.id === inv.clientId);
-    if (!c || !c.courriel) { showToast("Aucun courriel enregistré pour ce client."); return; }
-    const t = invoiceTotal(inv);
-    const co = state.company;
-    const firstName = (c.contact || c.nom || "").split(" ")[0];
-    const subject = `Facture #${invNo(inv)} — ${co.entreprise || co.nom}`;
-    const lines = [
-      `Bonjour ${firstName || c.nom},`,
-      "",
-      `Vous trouverez ci-joint la facture #${invNo(inv)} concernant l'assistance apportée à votre ordinateur.`,
-      "",
-      `Total : ${money(t.total)} $`,
-      `Solde dû : ${money(t.owing)} $`
-    ];
-    if (co.interacCourriel) {
-      lines.push(
-        "",
-        `Vous pouvez me faire un virement Interac au courriel suivant : ${co.interacCourriel}`
-      );
-      if (co.secQuestion && co.secQuestion.trim()) {
-        const reponse = co.secReponseAuto !== false ? `${invNo(inv).replace("-", "")}${ddmmyyyy(todayISO())}` : (co.secReponse || "");
-        lines.push(`Question : ${co.secQuestion}`, `Réponse : ${reponse}`);
-      }
+  y += 2;
+  tl("Sous-total :", $(t.sub));
+  if (tx.tps) tl(`TPS (${pctRate(state.meta.tpsRate)} %) :`, $(t.tps));
+  if (tx.tvq) tl(`TVQ (${pctRate(state.meta.tvqRate)} %) :`, $(t.tvq));
+  doc.setDrawColor(37, 99, 235); doc.setLineWidth(0.7); doc.line(140, y - 2, 202, y - 2); y += 4.5;
+  tl("TOTAL TTC :", $(t.total), { bold: true, size: 13, color: [37, 99, 235], step: 7 });
+  const paidAll = t.owing <= 0.004;
+  if ((inv.montantPaye || 0) > 0.004 || !paidAll) {
+    tl("Montant payé :", $(inv.montantPaye || 0), { size: 8.5 });
+    tl("Solde dû :", $(t.owing), { size: 8.5, bold: true, vcolor: paidAll ? [62, 122, 82] : [179, 67, 43] });
+  }
+  y += 3;
+  const block = (title, text) => {
+    if (!text) return;
+    if (y > 245) { doc.addPage(); y = 20; }
+    doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(...GREY); doc.text(title, 14, y); y += 5;
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...INK);
+    const tl = doc.splitTextToSize(text, 188); doc.text(tl, 14, y); y += tl.length * 4.4 + 4;
+  };
+  block("NOTES / GARANTIE", inv.note);
+  block("MODALITÉS DE PAIEMENT", [co.modalites, co.interacCourriel ? "Virement Interac à : " + co.interacCourriel : ""].filter(Boolean).join("\n"));
+  doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(...GREY);
+  doc.text(`Merci de votre confiance${co.entreprise || co.nom ? " — " + (co.entreprise || co.nom) : ""}`, 108, Math.min(y + 6, 262), { align: "center" });
+  const n = doc.getNumberOfPages(), now = new Date(), p2 = (x) => String(x).padStart(2, "0");
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...GREY);
+    doc.text(`${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()}`, 14, 272);
+    doc.text(`Page ${i} sur ${n}`, 202, 272, { align: "right" });
+  }
+  const name = `${invNo(inv)}-${(inv.date || "").replace(/-/g, "")}-${slugify(c ? c.nom : "client")}.pdf`;
+  const blob = doc.output("blob"), url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  if (!quiet) showToast("PDF téléchargé : " + name);
+}
+
+function printInvoice(inv) {
+  const c = state.clients.find((x) => x.id === inv.clientId);
+  const dateStr = (inv.date || todayISO()).replace(/-/g, "");
+  const oldTitle = document.title;
+  document.title = `${invNo(inv)}-${dateStr}-${slugify(c ? c.nom : "client")}`;
+  const restore = () => { document.title = oldTitle; window.removeEventListener("afterprint", restore); };
+  window.addEventListener("afterprint", restore);
+  setTimeout(restore, 4000);
+  setPrintDate();
+  window.print();
+}
+
+function emailInvoice(inv) {
+  const c = state.clients.find((x) => x.id === inv.clientId);
+  if (!c || !c.courriel) { showToast("Aucun courriel enregistré pour ce client (fiche du client)."); return; }
+  const t = invoiceTotal(inv);
+  const co = state.company;
+  const firstName = (c.contact || c.nom || "").split(" ")[0];
+  const subject = `Facture #${invNo(inv)} — ${co.entreprise || co.nom}`;
+  const lines = [
+    `Bonjour ${firstName || c.nom},`,
+    "",
+    `Vous trouverez ci-joint la facture #${invNo(inv)}${inv.travaux ? " pour : " + inv.travaux : " concernant l'assistance apportée à votre ordinateur."}`,
+    "",
+    `Total : ${money(t.total)} $`,
+    `Solde dû : ${money(t.owing)} $`
+  ];
+  if (inv.echeance && t.owing > 0.004) lines.push(`Échéance : ${fmtDate(inv.echeance)}${inv.conditions ? " (" + inv.conditions + ")" : ""}`);
+  if (co.interacCourriel) {
+    lines.push("", `Vous pouvez me faire un virement Interac au courriel suivant : ${co.interacCourriel}`);
+    if (co.secQuestion && co.secQuestion.trim()) {
+      const reponse = co.secReponseAuto !== false ? `${invNo(inv).replace("-", "")}${ddmmyyyy(todayISO())}` : (co.secReponse || "");
+      lines.push(`Question : ${co.secQuestion}`, `Réponse : ${reponse}`);
     }
-    lines.push(
-      "",
-      "Vous pouvez aussi m'envoyer un chèque à l'adresse indiquée sur la facture.",
-      "",
-      "Merci et bonne journée !",
-      "",
-      co.nom,
-      co.titre || "",
-      co.telephone || "",
-      co.siteWeb || ""
-    );
-    const body = lines.join("\n");
-    window.location.href = `mailto:${c.courriel || ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    showToast("N'oubliez pas de joindre le PDF (bouton Imprimer / PDF) avant l'envoi.");
-  };
+  }
+  lines.push("", "Vous pouvez aussi m'envoyer un chèque à l'adresse indiquée sur la facture.", "", "Merci et bonne journée !", "",
+    co.nom || co.entreprise || "", co.titre || "", co.telephone || "", co.siteWeb || "");
+  downloadInvoicePdf(inv, true);
+  if (invStatut(inv) === "ouverte") {
+    const real = state.invoices.find((x) => x.id === inv.id);
+    if (real && !isLocked(real)) { real.statut = "envoyee"; if (draftInvoice && draftInvoice.id === real.id) draftInvoice.statut = "envoyee"; persist("invoices"); const st = document.getElementById("statutSel"); if (st) st.value = "envoyee"; }
+  }
+  setTimeout(() => { window.location.href = `mailto:${c.courriel}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`; }, 400);
+  showToast("Le PDF a été téléchargé : joignez-le au courriel avant l'envoi.");
+}
+
+function bindInvoiceDetail() {
+  const cur = () => state.invoices.find((f) => f.id === route.id);
+  const printBtn = document.getElementById("printInvoiceBtn");
+  if (printBtn) printBtn.onclick = () => printInvoice(cur());
+  const pdfBtn = document.getElementById("pdfInvoiceBtn");
+  if (pdfBtn) pdfBtn.onclick = () => downloadInvoicePdf(cur());
+  const emailBtn = document.getElementById("emailInvoiceBtn");
+  if (emailBtn && !emailBtn.disabled) emailBtn.onclick = () => emailInvoice(cur());
   const toggleBtn = document.getElementById("togglePaidBtn");
   if (toggleBtn) toggleBtn.onclick = () => {
     const inv = state.invoices.find((f) => f.id === route.id);
