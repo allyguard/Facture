@@ -649,6 +649,20 @@
     .inv-doc{border:none; padding:0; margin:0; box-shadow:none;}
     .inv-doc, .inv-doc *{break-inside:avoid;}
   }
+
+  /* ===== Déconnexion : bas du menu (ordinateur) / icône en haut (cellulaire, tablette) ===== */
+  .topbar .topright{display:flex; align-items:center; gap:8px;}
+  .navfoot{display:none;}
+  @media screen and (min-width:1024px){
+    .topbar .logout-top{display:none;}
+    nav.tabbar .navfoot{display:flex; flex-direction:column; gap:8px; margin-top:auto; padding:14px 10px 0; border-top:1px solid var(--line);}
+    nav.tabbar .navfoot .sync{align-self:flex-start;}
+    nav.tabbar .navacct{font-size:12.5px; color:var(--ink-soft); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+    nav.tabbar .navfoot .navlogout{display:flex; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:8px 12px;
+      border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--ink); font:inherit; font-size:13.5px; font-weight:700; cursor:pointer; box-shadow:none;}
+    nav.tabbar .navfoot .navlogout:hover{background:#FEF2F2; border-color:#FECACA; color:#B91C1C;}
+  }
+  @media print{ .navfoot, .logout-top{display:none !important;} }
 </style>
 </head>
 <body>
@@ -675,6 +689,7 @@
     <div class="topright">
       <span class="sync" data-sync title="État de la synchronisation"><i></i><em>Connexion…</em></span>
       <button class="gear" id="settingsBtn" title="Paramètres">⚙︎</button>
+      <button class="gear logout-top" id="logoutTop" title="Se déconnecter" aria-label="Se déconnecter">⏻</button>
     </div>
   </div>
   <main id="main"></main>
@@ -1111,8 +1126,16 @@ function renderTabbar() {
     <button data-tab="${key}" class="${route.tab === key ? "active" : ""}">
       ${ICONS[key]}<span>${label}</span>
     </button>
-  `).join("");
-  document.querySelectorAll("nav.tabbar button").forEach((b) => {
+  `).join("") + `
+    <div class="navfoot">
+      <span class="sync" data-sync><i></i><em>…</em></span>
+      <div class="navacct">${escapeHtml((auth.currentUser && auth.currentUser.email) || "")}</div>
+      <button type="button" class="navlogout" id="logoutSide">⏻ Se déconnecter</button>
+    </div>`;
+  const topSync = document.querySelector(".topbar [data-sync]"), sideSync = document.querySelector("nav.tabbar [data-sync]");
+  if (topSync && sideSync) { sideSync.className = topSync.className; sideSync.querySelector("em").textContent = topSync.querySelector("em").textContent; }
+  document.getElementById("logoutSide").onclick = logout;
+  document.querySelectorAll("nav.tabbar button[data-tab]").forEach((b) => {
     b.onclick = () => go(b.dataset.tab, "list");
   });
 }
@@ -1754,7 +1777,6 @@ function viewSettings() {
       <button class="btn ghost" id="importBackupBtnTrigger">⬆️ Restaurer une sauvegarde</button>
     </div>
     <input type="file" id="importBackupInput" accept="application/json">
-    <button class="btn ghost" id="logoutBtn">Se déconnecter</button>
   `;
 }
 
@@ -2243,6 +2265,8 @@ function bindEvents() {
 
   const gearBtn = document.getElementById("settingsBtn");
   if (gearBtn) gearBtn.onclick = () => go("settings", "list");
+  const loTop = document.getElementById("logoutTop");
+  if (loTop) loTop.onclick = logout;
 }
 
 function bindRapport() {
@@ -2866,8 +2890,6 @@ function bindInvoiceDetail() {
 }
 
 function bindSettingsForm() {
-  const lo = document.getElementById("logoutBtn");
-  if (lo) lo.onclick = logout;
   const topSync = document.querySelector(".topbar [data-sync]");
   if (topSync) document.querySelectorAll("main [data-sync]").forEach((el) => { el.className = topSync.className; el.querySelector("em").textContent = topSync.querySelector("em").textContent; });
   const numMode = document.getElementById("numModeSel");
