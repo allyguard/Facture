@@ -2804,7 +2804,15 @@ function emailInvoice(inv) {
   const lines = [
     `Bonjour ${firstName || c.nom},`,
     "",
-    inv.travaux ? `Vous trouverez ci-joint la facture n° ${invNo(inv)} pour : ${inv.travaux}` : `Vous trouverez ci-joint la facture n° ${invNo(inv)}.`,
+    ...(() => {
+      const items = inv.items.filter((it) => (it.description || "").trim());
+      const fmtQ = (q) => String(q).replace(".", ",");
+      const bullets = items.slice(0, 8).map((it) => `   • ${it.quantite > 1 ? fmtQ(it.quantite) + " × " : ""}${it.description.trim()}`);
+      if (items.length > 8) bullets.push(`   … et ${items.length - 8} autre${items.length - 8 > 1 ? "s" : ""} élément${items.length - 8 > 1 ? "s" : ""} (voir la facture jointe)`);
+      if (inv.travaux) return [`Vous trouverez ci-joint la facture n° ${invNo(inv)} pour : ${inv.travaux}`, ...(bullets.length ? ["", "Détail :", ...bullets] : [])];
+      if (bullets.length) return [`Vous trouverez ci-joint la facture n° ${invNo(inv)} pour les services suivants :`, "", ...bullets];
+      return [`Vous trouverez ci-joint la facture n° ${invNo(inv)}.`];
+    })(),
     "",
     sep,
     t.owing > 0.004 ? `💰 MONTANT À PAYER : ${money(t.owing)} $` : `✅ FACTURE PAYÉE : ${money(t.total)} $`
