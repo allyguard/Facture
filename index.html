@@ -663,6 +663,19 @@
     nav.tabbar .navfoot .navlogout:hover{background:#FEF2F2; border-color:#FECACA; color:#B91C1C;}
   }
   @media print{ .navfoot, .logout-top{display:none !important;} }
+
+  /* Barre du haut : le nom se coupe proprement, les boutons restent toujours visibles */
+  .topbar .brand{min-width:0; flex:1 1 auto;}
+  .brand .txt{min-width:0;}
+  .brand .txt b{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .topbar .topright{flex:none;}
+  .topbar .gear svg{display:block;}
+  .topbar .logout-top{color:#B91C1C !important; background:#FEF2F2 !important; border-color:#FECACA !important;}
+  .topbar .logout-top:hover{background:#FEE2E2 !important;}
+  @media screen and (max-width:599px){
+    .topbar .gear{width:38px; height:38px;}
+    .topbar .topright{gap:6px;}
+  }
 </style>
 </head>
 <body>
@@ -688,8 +701,8 @@
     </div>
     <div class="topright">
       <span class="sync" data-sync title="État de la synchronisation"><i></i><em>Connexion…</em></span>
-      <button class="gear" id="settingsBtn" title="Paramètres">⚙︎</button>
-      <button class="gear logout-top" id="logoutTop" title="Se déconnecter" aria-label="Se déconnecter">⏻</button>
+      <button class="gear" id="settingsBtn" title="Paramètres" aria-label="Paramètres"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+      <button class="gear logout-top" id="logoutTop" title="Se déconnecter" aria-label="Se déconnecter"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></button>
     </div>
   </div>
   <main id="main"></main>
@@ -1130,7 +1143,7 @@ function renderTabbar() {
     <div class="navfoot">
       <span class="sync" data-sync><i></i><em>…</em></span>
       <div class="navacct">${escapeHtml((auth.currentUser && auth.currentUser.email) || "")}</div>
-      <button type="button" class="navlogout" id="logoutSide">⏻ Se déconnecter</button>
+      <button type="button" class="navlogout" id="logoutSide"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg> Se déconnecter</button>
     </div>`;
   const topSync = document.querySelector(".topbar [data-sync]"), sideSync = document.querySelector("nav.tabbar [data-sync]");
   if (topSync && sideSync) { sideSync.className = topSync.className; sideSync.querySelector("em").textContent = topSync.querySelector("em").textContent; }
